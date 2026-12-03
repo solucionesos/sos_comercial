@@ -141,6 +141,22 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   ),
                 ],
 
+                if (mods?.orders == true) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46),
+                      foregroundColor: colors.primary,
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      context.push('/customers/orders', extra: customer);
+                    },
+                    icon: const Icon(Icons.history_rounded),
+                    label: const Text('Histórico de Compras / Repetir Pedido'),
+                  ),
+                ],
+
                 if (mods?.paymentsPortfolio == true) ...[
                   const SizedBox(height: 10),
                   OutlinedButton.icon(

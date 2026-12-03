@@ -6,6 +6,7 @@ import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/customers/presentation/create_customer_screen.dart';
 import '../../features/customers/presentation/customers_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/orders/presentation/order_history_screen.dart';
 import '../../features/orders/presentation/order_screen.dart';
 import '../../features/payments/presentation/payment_screen.dart';
 import '../../features/routes/presentation/route_screen.dart';
@@ -82,8 +83,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/customers/orders',
+        builder: (context, state) {
+          final customer = state.extra as Customer;
+          return OrderHistoryScreen(customer: customer);
+        },
+      ),
+      GoRoute(
         path: '/orders',
         builder: (context, state) {
+          if (state.extra is OrderScreenArgs) {
+            final args = state.extra as OrderScreenArgs;
+            return OrderScreen(
+              customer: args.customer,
+              prefillLines: args.prefillLines,
+            );
+          }
           final customer = state.extra as Customer;
           return OrderScreen(customer: customer);
         },

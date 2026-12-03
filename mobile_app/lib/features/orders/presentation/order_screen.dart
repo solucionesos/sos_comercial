@@ -26,10 +26,25 @@ class _CartLine {
   double get total => subtotal + taxAmount;
 }
 
+class OrderScreenArgs {
+  final Customer customer;
+  final List<Map<String, dynamic>> prefillLines;
+
+  const OrderScreenArgs({
+    required this.customer,
+    this.prefillLines = const [],
+  });
+}
+
 class OrderScreen extends ConsumerStatefulWidget {
   final Customer customer;
+  final List<Map<String, dynamic>> prefillLines;
 
-  const OrderScreen({super.key, required this.customer});
+  const OrderScreen({
+    super.key,
+    required this.customer,
+    this.prefillLines = const [],
+  });
 
   @override
   ConsumerState<OrderScreen> createState() => _OrderScreenState();
@@ -44,16 +59,53 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   @override
   void initState() {
     super.initState();
-    _loadCustomerPricelist();
+    _initPricelistAndPrefill();
   }
 
-  Future<void> _loadCustomerPricelist() async {
-    final pid = widget.customer.pricelistId;
-    if (pid == null) return;
+  Future<void> _initPricelistAndPrefill() async {
     final db = ref.read(appDatabaseProvider);
-    final pl = await (db.select(db.pricelists)..where((t) => t.id.equals(pid)))
-        .getSingleOrNull();
-    if (mounted) setState(() => _customerPricelist = pl);
+    Pricelist? pl;
+    final pid = widget.customer.pricelistId;
+    if (pid != null) {
+      pl = await (db.select(db.pricelists)..where((t) => t.id.equals(pid)))
+          .getSingleOrNull();
+    }
+
+    final prefilled = <_CartLine>[];
+    if (widget.prefillLines.isNotEmpty) {
+      final usePricelists =
+          ref.read(sessionControllerProvider).license?.modules.pricelists == true;
+      final allProds = await db.select(db.products).get();
+      final prodMap = {for (final p in allProds) p.id: p};
+
+      for (final item in widget.prefillLines) {
+        final prodId = (item['product_id'] as num?)?.toInt();
+        final qty = (item['quantity'] as num?)?.toDouble() ?? 1.0;
+        if (prodId == null || qty <= 0) continue;
+        final prod = prodMap[prodId];
+        if (prod == null) continue;
+
+        final unitPrice = usePricelists
+            ? PricelistHelper.computeUnitPrice(
+                product: prod,
+                quantity: qty,
+                pricelist: pl,
+              )
+            : prod.listPrice;
+        prefilled.add(_CartLine(product: prod, quantity: qty, unitPrice: unitPrice));
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _customerPricelist = pl;
+        if (prefilled.isNotEmpty) {
+          _lines
+            ..clear()
+            ..addAll(prefilled);
+        }
+      });
+    }
   }
 
   @override

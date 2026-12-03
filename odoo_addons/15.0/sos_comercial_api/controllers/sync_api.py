@@ -388,3 +388,60 @@ class SosComercialSyncController(http.Controller):
             data=items,
             meta={'total': len(items), 'server_time': to_iso_utc(fields.Datetime.now())},
         )
+
+    @http.route(
+        '/api/v2/sos-comercial/customers/<int:partner_id>/orders',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_customer_orders(self, partner_id, **kw):
+        try:
+            limit = max(1, min(30, int(kw.get('limit', 15))))
+        except (TypeError, ValueError):
+            limit = 15
+
+        state_labels = {
+            'draft': 'Cotización',
+            'sent': 'Enviado',
+            'sale': 'Confirmado',
+            'done': 'Entregado',
+            'cancel': 'Cancelado',
+        }
+        orders = request.sos_env['sale.order'].sudo().search(
+            [('partner_id', '=', partner_id)],
+            order='date_order desc, id desc',
+            limit=limit,
+        )
+
+        items = []
+        for o in orders:
+            lines = []
+            for line in o.order_line:
+                if line.display_type or not line.product_id:
+                    continue
+                lines.append({
+                    'product_id': line.product_id.id,
+                    'product_name': line.product_id.display_name or line.name,
+                    'quantity': float(line.product_uom_qty or 0.0),
+                    'price_unit': float(line.price_unit or 0.0),
+                    'discount': float(line.discount or 0.0),
+                    'subtotal': round(float(line.price_subtotal or 0.0), 2),
+                })
+            items.append({
+                'id': o.id,
+                'name': o.name,
+                'partner_id': partner_id,
+                'date_order': to_iso_utc(o.date_order),
+                'state': o.state,
+                'state_label': state_labels.get(o.state, o.state),
+                'amount_total': round(float(o.amount_total or 0.0), 2),
+                'lines': lines,
+            })
+
+        return json_ok(
+            data=items,
+            meta={'total': len(items), 'server_time': to_iso_utc(fields.Datetime.now())},
+        )

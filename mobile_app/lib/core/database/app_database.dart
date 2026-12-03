@@ -113,6 +113,20 @@ class RouteStops extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class OrderHistory extends Table {
+  IntColumn get id => integer()();
+  IntColumn get partnerId => integer()();
+  TextColumn get name => text()();
+  TextColumn get dateOrder => text().nullable()();
+  TextColumn get state => text().withDefault(const Constant('sale'))();
+  TextColumn get stateLabel => text().withDefault(const Constant('Confirmado'))();
+  RealColumn get amountTotal => real().withDefault(const Constant(0.0))();
+  TextColumn get linesJson => text().withDefault(const Constant('[]'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class OutboxQueue extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get clientUuid => text().unique()();
@@ -148,6 +162,7 @@ class SyncMetadata extends Table {
     VisitConcepts,
     PaymentMethods,
     RouteStops,
+    OrderHistory,
     OutboxQueue,
     SyncMetadata,
   ],
@@ -156,7 +171,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -164,6 +179,9 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.createTable(routeStops);
+          }
+          if (from < 3) {
+            await m.createTable(orderHistory);
           }
         },
       );
@@ -177,6 +195,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(visitConcepts).go();
       await delete(paymentMethods).go();
       await delete(routeStops).go();
+      await delete(orderHistory).go();
       await delete(syncMetadata).go();
     });
   }

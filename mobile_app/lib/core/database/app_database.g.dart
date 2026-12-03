@@ -3211,6 +3211,423 @@ class RouteStopsCompanion extends UpdateCompanion<RouteStop> {
   }
 }
 
+class $OrderHistoryTable extends OrderHistory
+    with TableInfo<$OrderHistoryTable, OrderHistoryData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OrderHistoryTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _partnerIdMeta =
+      const VerificationMeta('partnerId');
+  @override
+  late final GeneratedColumn<int> partnerId = GeneratedColumn<int>(
+      'partner_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateOrderMeta =
+      const VerificationMeta('dateOrder');
+  @override
+  late final GeneratedColumn<String> dateOrder = GeneratedColumn<String>(
+      'date_order', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+      'state', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('sale'));
+  static const VerificationMeta _stateLabelMeta =
+      const VerificationMeta('stateLabel');
+  @override
+  late final GeneratedColumn<String> stateLabel = GeneratedColumn<String>(
+      'state_label', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('Confirmado'));
+  static const VerificationMeta _amountTotalMeta =
+      const VerificationMeta('amountTotal');
+  @override
+  late final GeneratedColumn<double> amountTotal = GeneratedColumn<double>(
+      'amount_total', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0.0));
+  static const VerificationMeta _linesJsonMeta =
+      const VerificationMeta('linesJson');
+  @override
+  late final GeneratedColumn<String> linesJson = GeneratedColumn<String>(
+      'lines_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[]'));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        partnerId,
+        name,
+        dateOrder,
+        state,
+        stateLabel,
+        amountTotal,
+        linesJson
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'order_history';
+  @override
+  VerificationContext validateIntegrity(Insertable<OrderHistoryData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('partner_id')) {
+      context.handle(_partnerIdMeta,
+          partnerId.isAcceptableOrUnknown(data['partner_id']!, _partnerIdMeta));
+    } else if (isInserting) {
+      context.missing(_partnerIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('date_order')) {
+      context.handle(_dateOrderMeta,
+          dateOrder.isAcceptableOrUnknown(data['date_order']!, _dateOrderMeta));
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+          _stateMeta, state.isAcceptableOrUnknown(data['state']!, _stateMeta));
+    }
+    if (data.containsKey('state_label')) {
+      context.handle(
+          _stateLabelMeta,
+          stateLabel.isAcceptableOrUnknown(
+              data['state_label']!, _stateLabelMeta));
+    }
+    if (data.containsKey('amount_total')) {
+      context.handle(
+          _amountTotalMeta,
+          amountTotal.isAcceptableOrUnknown(
+              data['amount_total']!, _amountTotalMeta));
+    }
+    if (data.containsKey('lines_json')) {
+      context.handle(_linesJsonMeta,
+          linesJson.isAcceptableOrUnknown(data['lines_json']!, _linesJsonMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OrderHistoryData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OrderHistoryData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      partnerId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}partner_id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      dateOrder: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date_order']),
+      state: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}state'])!,
+      stateLabel: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}state_label'])!,
+      amountTotal: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}amount_total'])!,
+      linesJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}lines_json'])!,
+    );
+  }
+
+  @override
+  $OrderHistoryTable createAlias(String alias) {
+    return $OrderHistoryTable(attachedDatabase, alias);
+  }
+}
+
+class OrderHistoryData extends DataClass
+    implements Insertable<OrderHistoryData> {
+  final int id;
+  final int partnerId;
+  final String name;
+  final String? dateOrder;
+  final String state;
+  final String stateLabel;
+  final double amountTotal;
+  final String linesJson;
+  const OrderHistoryData(
+      {required this.id,
+      required this.partnerId,
+      required this.name,
+      this.dateOrder,
+      required this.state,
+      required this.stateLabel,
+      required this.amountTotal,
+      required this.linesJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['partner_id'] = Variable<int>(partnerId);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || dateOrder != null) {
+      map['date_order'] = Variable<String>(dateOrder);
+    }
+    map['state'] = Variable<String>(state);
+    map['state_label'] = Variable<String>(stateLabel);
+    map['amount_total'] = Variable<double>(amountTotal);
+    map['lines_json'] = Variable<String>(linesJson);
+    return map;
+  }
+
+  OrderHistoryCompanion toCompanion(bool nullToAbsent) {
+    return OrderHistoryCompanion(
+      id: Value(id),
+      partnerId: Value(partnerId),
+      name: Value(name),
+      dateOrder: dateOrder == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dateOrder),
+      state: Value(state),
+      stateLabel: Value(stateLabel),
+      amountTotal: Value(amountTotal),
+      linesJson: Value(linesJson),
+    );
+  }
+
+  factory OrderHistoryData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OrderHistoryData(
+      id: serializer.fromJson<int>(json['id']),
+      partnerId: serializer.fromJson<int>(json['partnerId']),
+      name: serializer.fromJson<String>(json['name']),
+      dateOrder: serializer.fromJson<String?>(json['dateOrder']),
+      state: serializer.fromJson<String>(json['state']),
+      stateLabel: serializer.fromJson<String>(json['stateLabel']),
+      amountTotal: serializer.fromJson<double>(json['amountTotal']),
+      linesJson: serializer.fromJson<String>(json['linesJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'partnerId': serializer.toJson<int>(partnerId),
+      'name': serializer.toJson<String>(name),
+      'dateOrder': serializer.toJson<String?>(dateOrder),
+      'state': serializer.toJson<String>(state),
+      'stateLabel': serializer.toJson<String>(stateLabel),
+      'amountTotal': serializer.toJson<double>(amountTotal),
+      'linesJson': serializer.toJson<String>(linesJson),
+    };
+  }
+
+  OrderHistoryData copyWith(
+          {int? id,
+          int? partnerId,
+          String? name,
+          Value<String?> dateOrder = const Value.absent(),
+          String? state,
+          String? stateLabel,
+          double? amountTotal,
+          String? linesJson}) =>
+      OrderHistoryData(
+        id: id ?? this.id,
+        partnerId: partnerId ?? this.partnerId,
+        name: name ?? this.name,
+        dateOrder: dateOrder.present ? dateOrder.value : this.dateOrder,
+        state: state ?? this.state,
+        stateLabel: stateLabel ?? this.stateLabel,
+        amountTotal: amountTotal ?? this.amountTotal,
+        linesJson: linesJson ?? this.linesJson,
+      );
+  OrderHistoryData copyWithCompanion(OrderHistoryCompanion data) {
+    return OrderHistoryData(
+      id: data.id.present ? data.id.value : this.id,
+      partnerId: data.partnerId.present ? data.partnerId.value : this.partnerId,
+      name: data.name.present ? data.name.value : this.name,
+      dateOrder: data.dateOrder.present ? data.dateOrder.value : this.dateOrder,
+      state: data.state.present ? data.state.value : this.state,
+      stateLabel:
+          data.stateLabel.present ? data.stateLabel.value : this.stateLabel,
+      amountTotal:
+          data.amountTotal.present ? data.amountTotal.value : this.amountTotal,
+      linesJson: data.linesJson.present ? data.linesJson.value : this.linesJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OrderHistoryData(')
+          ..write('id: $id, ')
+          ..write('partnerId: $partnerId, ')
+          ..write('name: $name, ')
+          ..write('dateOrder: $dateOrder, ')
+          ..write('state: $state, ')
+          ..write('stateLabel: $stateLabel, ')
+          ..write('amountTotal: $amountTotal, ')
+          ..write('linesJson: $linesJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, partnerId, name, dateOrder, state,
+      stateLabel, amountTotal, linesJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OrderHistoryData &&
+          other.id == this.id &&
+          other.partnerId == this.partnerId &&
+          other.name == this.name &&
+          other.dateOrder == this.dateOrder &&
+          other.state == this.state &&
+          other.stateLabel == this.stateLabel &&
+          other.amountTotal == this.amountTotal &&
+          other.linesJson == this.linesJson);
+}
+
+class OrderHistoryCompanion extends UpdateCompanion<OrderHistoryData> {
+  final Value<int> id;
+  final Value<int> partnerId;
+  final Value<String> name;
+  final Value<String?> dateOrder;
+  final Value<String> state;
+  final Value<String> stateLabel;
+  final Value<double> amountTotal;
+  final Value<String> linesJson;
+  const OrderHistoryCompanion({
+    this.id = const Value.absent(),
+    this.partnerId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.dateOrder = const Value.absent(),
+    this.state = const Value.absent(),
+    this.stateLabel = const Value.absent(),
+    this.amountTotal = const Value.absent(),
+    this.linesJson = const Value.absent(),
+  });
+  OrderHistoryCompanion.insert({
+    this.id = const Value.absent(),
+    required int partnerId,
+    required String name,
+    this.dateOrder = const Value.absent(),
+    this.state = const Value.absent(),
+    this.stateLabel = const Value.absent(),
+    this.amountTotal = const Value.absent(),
+    this.linesJson = const Value.absent(),
+  })  : partnerId = Value(partnerId),
+        name = Value(name);
+  static Insertable<OrderHistoryData> custom({
+    Expression<int>? id,
+    Expression<int>? partnerId,
+    Expression<String>? name,
+    Expression<String>? dateOrder,
+    Expression<String>? state,
+    Expression<String>? stateLabel,
+    Expression<double>? amountTotal,
+    Expression<String>? linesJson,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (partnerId != null) 'partner_id': partnerId,
+      if (name != null) 'name': name,
+      if (dateOrder != null) 'date_order': dateOrder,
+      if (state != null) 'state': state,
+      if (stateLabel != null) 'state_label': stateLabel,
+      if (amountTotal != null) 'amount_total': amountTotal,
+      if (linesJson != null) 'lines_json': linesJson,
+    });
+  }
+
+  OrderHistoryCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? partnerId,
+      Value<String>? name,
+      Value<String?>? dateOrder,
+      Value<String>? state,
+      Value<String>? stateLabel,
+      Value<double>? amountTotal,
+      Value<String>? linesJson}) {
+    return OrderHistoryCompanion(
+      id: id ?? this.id,
+      partnerId: partnerId ?? this.partnerId,
+      name: name ?? this.name,
+      dateOrder: dateOrder ?? this.dateOrder,
+      state: state ?? this.state,
+      stateLabel: stateLabel ?? this.stateLabel,
+      amountTotal: amountTotal ?? this.amountTotal,
+      linesJson: linesJson ?? this.linesJson,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (partnerId.present) {
+      map['partner_id'] = Variable<int>(partnerId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (dateOrder.present) {
+      map['date_order'] = Variable<String>(dateOrder.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (stateLabel.present) {
+      map['state_label'] = Variable<String>(stateLabel.value);
+    }
+    if (amountTotal.present) {
+      map['amount_total'] = Variable<double>(amountTotal.value);
+    }
+    if (linesJson.present) {
+      map['lines_json'] = Variable<String>(linesJson.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OrderHistoryCompanion(')
+          ..write('id: $id, ')
+          ..write('partnerId: $partnerId, ')
+          ..write('name: $name, ')
+          ..write('dateOrder: $dateOrder, ')
+          ..write('state: $state, ')
+          ..write('stateLabel: $stateLabel, ')
+          ..write('amountTotal: $amountTotal, ')
+          ..write('linesJson: $linesJson')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $OutboxQueueTable extends OutboxQueue
     with TableInfo<$OutboxQueueTable, OutboxQueueData> {
   @override
@@ -4060,6 +4477,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $VisitConceptsTable visitConcepts = $VisitConceptsTable(this);
   late final $PaymentMethodsTable paymentMethods = $PaymentMethodsTable(this);
   late final $RouteStopsTable routeStops = $RouteStopsTable(this);
+  late final $OrderHistoryTable orderHistory = $OrderHistoryTable(this);
   late final $OutboxQueueTable outboxQueue = $OutboxQueueTable(this);
   late final $SyncMetadataTable syncMetadata = $SyncMetadataTable(this);
   @override
@@ -4074,6 +4492,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         visitConcepts,
         paymentMethods,
         routeStops,
+        orderHistory,
         outboxQueue,
         syncMetadata
       ];
@@ -5642,6 +6061,218 @@ typedef $$RouteStopsTableProcessedTableManager = ProcessedTableManager<
     (RouteStop, BaseReferences<_$AppDatabase, $RouteStopsTable, RouteStop>),
     RouteStop,
     PrefetchHooks Function()>;
+typedef $$OrderHistoryTableCreateCompanionBuilder = OrderHistoryCompanion
+    Function({
+  Value<int> id,
+  required int partnerId,
+  required String name,
+  Value<String?> dateOrder,
+  Value<String> state,
+  Value<String> stateLabel,
+  Value<double> amountTotal,
+  Value<String> linesJson,
+});
+typedef $$OrderHistoryTableUpdateCompanionBuilder = OrderHistoryCompanion
+    Function({
+  Value<int> id,
+  Value<int> partnerId,
+  Value<String> name,
+  Value<String?> dateOrder,
+  Value<String> state,
+  Value<String> stateLabel,
+  Value<double> amountTotal,
+  Value<String> linesJson,
+});
+
+class $$OrderHistoryTableFilterComposer
+    extends Composer<_$AppDatabase, $OrderHistoryTable> {
+  $$OrderHistoryTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get partnerId => $composableBuilder(
+      column: $table.partnerId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get dateOrder => $composableBuilder(
+      column: $table.dateOrder, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get state => $composableBuilder(
+      column: $table.state, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get stateLabel => $composableBuilder(
+      column: $table.stateLabel, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get amountTotal => $composableBuilder(
+      column: $table.amountTotal, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get linesJson => $composableBuilder(
+      column: $table.linesJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$OrderHistoryTableOrderingComposer
+    extends Composer<_$AppDatabase, $OrderHistoryTable> {
+  $$OrderHistoryTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get partnerId => $composableBuilder(
+      column: $table.partnerId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get dateOrder => $composableBuilder(
+      column: $table.dateOrder, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get state => $composableBuilder(
+      column: $table.state, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get stateLabel => $composableBuilder(
+      column: $table.stateLabel, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get amountTotal => $composableBuilder(
+      column: $table.amountTotal, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get linesJson => $composableBuilder(
+      column: $table.linesJson, builder: (column) => ColumnOrderings(column));
+}
+
+class $$OrderHistoryTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OrderHistoryTable> {
+  $$OrderHistoryTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get partnerId =>
+      $composableBuilder(column: $table.partnerId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get dateOrder =>
+      $composableBuilder(column: $table.dateOrder, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<String> get stateLabel => $composableBuilder(
+      column: $table.stateLabel, builder: (column) => column);
+
+  GeneratedColumn<double> get amountTotal => $composableBuilder(
+      column: $table.amountTotal, builder: (column) => column);
+
+  GeneratedColumn<String> get linesJson =>
+      $composableBuilder(column: $table.linesJson, builder: (column) => column);
+}
+
+class $$OrderHistoryTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $OrderHistoryTable,
+    OrderHistoryData,
+    $$OrderHistoryTableFilterComposer,
+    $$OrderHistoryTableOrderingComposer,
+    $$OrderHistoryTableAnnotationComposer,
+    $$OrderHistoryTableCreateCompanionBuilder,
+    $$OrderHistoryTableUpdateCompanionBuilder,
+    (
+      OrderHistoryData,
+      BaseReferences<_$AppDatabase, $OrderHistoryTable, OrderHistoryData>
+    ),
+    OrderHistoryData,
+    PrefetchHooks Function()> {
+  $$OrderHistoryTableTableManager(_$AppDatabase db, $OrderHistoryTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OrderHistoryTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OrderHistoryTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OrderHistoryTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> partnerId = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String?> dateOrder = const Value.absent(),
+            Value<String> state = const Value.absent(),
+            Value<String> stateLabel = const Value.absent(),
+            Value<double> amountTotal = const Value.absent(),
+            Value<String> linesJson = const Value.absent(),
+          }) =>
+              OrderHistoryCompanion(
+            id: id,
+            partnerId: partnerId,
+            name: name,
+            dateOrder: dateOrder,
+            state: state,
+            stateLabel: stateLabel,
+            amountTotal: amountTotal,
+            linesJson: linesJson,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int partnerId,
+            required String name,
+            Value<String?> dateOrder = const Value.absent(),
+            Value<String> state = const Value.absent(),
+            Value<String> stateLabel = const Value.absent(),
+            Value<double> amountTotal = const Value.absent(),
+            Value<String> linesJson = const Value.absent(),
+          }) =>
+              OrderHistoryCompanion.insert(
+            id: id,
+            partnerId: partnerId,
+            name: name,
+            dateOrder: dateOrder,
+            state: state,
+            stateLabel: stateLabel,
+            amountTotal: amountTotal,
+            linesJson: linesJson,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$OrderHistoryTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $OrderHistoryTable,
+    OrderHistoryData,
+    $$OrderHistoryTableFilterComposer,
+    $$OrderHistoryTableOrderingComposer,
+    $$OrderHistoryTableAnnotationComposer,
+    $$OrderHistoryTableCreateCompanionBuilder,
+    $$OrderHistoryTableUpdateCompanionBuilder,
+    (
+      OrderHistoryData,
+      BaseReferences<_$AppDatabase, $OrderHistoryTable, OrderHistoryData>
+    ),
+    OrderHistoryData,
+    PrefetchHooks Function()>;
 typedef $$OutboxQueueTableCreateCompanionBuilder = OutboxQueueCompanion
     Function({
   Value<int> id,
@@ -6078,6 +6709,8 @@ class $AppDatabaseManager {
       $$PaymentMethodsTableTableManager(_db, _db.paymentMethods);
   $$RouteStopsTableTableManager get routeStops =>
       $$RouteStopsTableTableManager(_db, _db.routeStops);
+  $$OrderHistoryTableTableManager get orderHistory =>
+      $$OrderHistoryTableTableManager(_db, _db.orderHistory);
   $$OutboxQueueTableTableManager get outboxQueue =>
       $$OutboxQueueTableTableManager(_db, _db.outboxQueue);
   $$SyncMetadataTableTableManager get syncMetadata =>
