@@ -111,6 +111,8 @@ class SosComercialTransactionsController(http.Controller):
             vals['pricelist_id'] = int(body['pricelist_id'])
         if body.get('note'):
             vals['note'] = str(body['note'])
+        if body.get('signature_base64'):
+            vals['sos_signature_image'] = body['signature_base64']
 
         sale_order = env['sale.order'].create(vals)
         if request.sos_user.company_id.sos_auto_confirm_orders:
@@ -170,6 +172,8 @@ class SosComercialTransactionsController(http.Controller):
             vals['journal_id'] = int(body['journal_id'])
         if body.get('evidence_base64'):
             vals['sos_evidence_image'] = body['evidence_base64']
+        if body.get('signature_base64'):
+            vals['sos_signature_image'] = body['signature_base64']
 
         payment = env['account.payment'].sudo().with_company(request.sos_user.company_id).create(vals)
         return json_ok({
@@ -230,6 +234,7 @@ class SosComercialTransactionsController(http.Controller):
             'order_id': int(body['order_id']) if body.get('order_id') else False,
             'payment_id': int(body['payment_id']) if body.get('payment_id') else False,
             'evidence_image': body.get('evidence_base64') or False,
+            'signature_image': body.get('signature_base64') or False,
         }
 
         visit = env['sos.visit.report'].create(vals)

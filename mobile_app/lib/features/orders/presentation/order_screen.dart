@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/barcode_scanner_screen.dart';
+import '../../../core/widgets/signature_pad_dialog.dart';
 import '../../catalog/domain/pricelist_helper.dart';
 import '../../catalog/presentation/catalog_screen.dart';
 import '../../receipts/receipt_service.dart';
@@ -54,6 +56,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   final List<_CartLine> _lines = [];
   final _noteCtrl = TextEditingController();
   Pricelist? _customerPricelist;
+  SignatureResult? _signature;
   bool _saving = false;
 
   @override
@@ -222,6 +225,35 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     });
   }
 
+  Future<void> _scanAndAdd(List<Product> products) async {
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+    );
+    if (code == null || code.isEmpty || !mounted) return;
+    final norm = code.trim().toLowerCase();
+    final match = products.where(
+      (p) => p.barcode.toLowerCase() == norm || p.defaultCode.toLowerCase() == norm,
+    );
+    if (match.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Producto no encontrado para código "$code"'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+    final prod = match.first;
+    _addProduct(prod);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Agregado: ${prod.name}'),
+        backgroundColor: Colors.green,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   Future<void> _saveOrder() async {
     if (_lines.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -247,6 +279,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           'partner_id': widget.customer.id,
           'pricelist_id': _customerPricelist?.id ?? widget.customer.pricelistId,
           'note': _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+          'signature_base64': _signature?.base64,
           'created_at_mobile': DateTime.now().toUtc().toIso8601String(),
           'lines': _lines
               .map((l) => {
@@ -313,6 +346,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               total: _grandTotal,
               currencySymbol: symbol,
               note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+              signatureBytes: _signature?.pngBytes,
             ),
           );
         } else {
@@ -390,11 +424,30 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
             child: productsAsync.when(
               loading: () => const LinearProgressIndicator(),
               error: (err, _) => Text('Error catálogo: $err'),
-              data: (products) => OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                onPressed: products.isEmpty ? null : () => _openProductPicker(products),
-                icon: const Icon(Icons.add_shopping_cart_rounded),
-                label: const Text('Agregar Producto al Carrito'),
+              data: (products) => Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                      onPressed: products.isEmpty ? null : () => _openProductPicker(products),
+                      icon: const Icon(Icons.add_shopping_cart_rounded),
+                      label: const Text('Agregar Producto'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 46,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(0, 46),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      onPressed: products.isEmpty ? null : () => _scanAndAdd(products),
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                      label: const Text('Escanear'),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -474,12 +527,31 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    controller: _noteCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Nota de entrega (opcional)',
-                      isDense: true,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _noteCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Nota de entrega (opcional)',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final sig = await SignaturePadDialog.show(context);
+                          if (sig != null && mounted) setState(() => _signature = sig);
+                        },
+                        icon: Icon(
+                          _signature != null ? Icons.verified_rounded : Icons.draw_rounded,
+                          size: 18,
+                          color: _signature != null ? Colors.green : null,
+                        ),
+                        label: Text(_signature != null ? 'Firmado' : 'Firmar'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   Row(

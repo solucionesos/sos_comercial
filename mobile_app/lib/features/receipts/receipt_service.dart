@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -62,6 +63,7 @@ class ReceiptService {
     required double total,
     required String currencySymbol,
     String? note,
+    Uint8List? signatureBytes,
   }) async {
     final fmt = NumberFormat('#,##0.##', 'es_CO');
     final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
@@ -167,6 +169,16 @@ class ReceiptService {
             pw.SizedBox(height: 12),
             pw.Text('Nota: $note', style: const pw.TextStyle(fontSize: 10)),
           ],
+          if (signatureBytes != null) ...[
+            pw.SizedBox(height: 14),
+            pw.Text('Firma del Cliente:', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 4),
+            pw.Container(
+              height: 64,
+              decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400)),
+              child: pw.Image(pw.MemoryImage(signatureBytes), fit: pw.BoxFit.contain),
+            ),
+          ],
           pw.SizedBox(height: 18),
           pw.Divider(),
           pw.Text(
@@ -196,6 +208,7 @@ class ReceiptService {
     required String methodName,
     required String paymentRef,
     required String currencySymbol,
+    Uint8List? signatureBytes,
   }) async {
     final fmt = NumberFormat('#,##0.##', 'es_CO');
     final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
@@ -271,6 +284,16 @@ class ReceiptService {
                 ],
               ),
             ),
+            if (signatureBytes != null) ...[
+              pw.SizedBox(height: 14),
+              pw.Text('Firma del Cliente:', style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 4),
+              pw.Container(
+                height: 60,
+                decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400)),
+                child: pw.Image(pw.MemoryImage(signatureBytes), fit: pw.BoxFit.contain),
+              ),
+            ],
             pw.Spacer(),
             pw.Divider(),
             pw.Text(

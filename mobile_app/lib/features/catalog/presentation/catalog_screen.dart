@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/barcode_scanner_screen.dart';
 import '../domain/pricelist_helper.dart';
 
 final catalogProductsProvider = StreamProvider<List<Product>>((ref) {
@@ -84,15 +85,34 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                   decoration: InputDecoration(
                     hintText: 'Buscar por nombre, SKU o código de barras...',
                     prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _query.isNotEmpty
-                        ? IconButton(
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_query.isNotEmpty)
+                          IconButton(
                             icon: const Icon(Icons.clear),
                             onPressed: () {
                               _searchCtrl.clear();
                               setState(() => _query = '');
                             },
-                          )
-                        : null,
+                          ),
+                        IconButton(
+                          tooltip: 'Escanear código de barras',
+                          icon: Icon(Icons.qr_code_scanner_rounded, color: colors.primary),
+                          onPressed: () async {
+                            final code = await Navigator.of(context).push<String>(
+                              MaterialPageRoute(
+                                builder: (_) => const BarcodeScannerScreen(),
+                              ),
+                            );
+                            if (code != null && code.isNotEmpty && mounted) {
+                              _searchCtrl.text = code;
+                              setState(() => _query = code);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

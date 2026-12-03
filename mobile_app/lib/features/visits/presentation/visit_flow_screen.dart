@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/location/gps_service.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/signature_pad_dialog.dart';
 
 final visitConceptsProvider = StreamProvider<List<VisitConcept>>((ref) {
   final db = ref.watch(appDatabaseProvider);
@@ -44,6 +45,7 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
 
   Uint8List? _photoBytes;
   String? _photoBase64;
+  SignatureResult? _signature;
   bool _saving = false;
 
   @override
@@ -185,6 +187,7 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
           'accuracy_meters': _accuracy ?? 0.0,
           'description': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
           'evidence_base64': allowPhotos ? _photoBase64 : null,
+          'signature_base64': _signature?.base64,
         },
       );
 
@@ -402,6 +405,47 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
+
+                  // Firma Digital del Cliente (opcional)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Firma Digital del Cliente (opcional)',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+                          if (_signature != null) ...[
+                            Container(
+                              height: 90,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.green.shade300),
+                              ),
+                              child: Image.memory(_signature!.pngBytes, fit: BoxFit.contain),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final sig = await SignaturePadDialog.show(context);
+                              if (sig != null && mounted) setState(() => _signature = sig);
+                            },
+                            icon: Icon(
+                              _signature != null ? Icons.verified_rounded : Icons.draw_rounded,
+                              color: _signature != null ? Colors.green : null,
+                            ),
+                            label: Text(_signature != null ? 'Cambiar Firma' : 'Capturar Firma'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
                   // Check-in GPS
                   Card(

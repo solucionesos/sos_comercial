@@ -1,8 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/providers/app_providers.dart';
+
+class _AdvisorKpis {
+  final double salesMonth;
+  final double salesTarget;
+  final int ordersMonthCount;
+  final double collectionsMonth;
+  final double collectionsTarget;
+  final int visitsToday;
+  final int visitsMonth;
+  final double effectivenessPct;
+
+  const _AdvisorKpis({
+    required this.salesMonth,
+    required this.salesTarget,
+    required this.ordersMonthCount,
+    required this.collectionsMonth,
+    required this.collectionsTarget,
+    required this.visitsToday,
+    required this.visitsMonth,
+    required this.effectivenessPct,
+  });
+
+  factory _AdvisorKpis.fromJson(Map<String, dynamic> m) {
+    return _AdvisorKpis(
+      salesMonth: (m['sales_month'] as num?)?.toDouble() ?? 0.0,
+      salesTarget: (m['sales_target'] as num?)?.toDouble() ?? 0.0,
+      ordersMonthCount: (m['orders_month_count'] as num?)?.toInt() ?? 0,
+      collectionsMonth: (m['collections_month'] as num?)?.toDouble() ?? 0.0,
+      collectionsTarget: (m['collections_target'] as num?)?.toDouble() ?? 0.0,
+      visitsToday: (m['visits_today'] as num?)?.toInt() ?? 0,
+      visitsMonth: (m['visits_month'] as num?)?.toInt() ?? 0,
+      effectivenessPct: (m['effectiveness_pct'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -13,6 +49,37 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool _syncing = false;
+  bool _loadingKpis = false;
+  _AdvisorKpis? _kpis;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_loadKpis);
+  }
+
+  Future<void> _loadKpis() async {
+    final session = ref.read(sessionControllerProvider);
+    if (session.license == null || session.accessToken == null) return;
+    setState(() => _loadingKpis = true);
+    try {
+      final resp = await ref.read(apiClientProvider).getOdoo(
+            odooBaseUrl: session.license!.odoo.baseUrl,
+            database: session.license!.odoo.database,
+            accessToken: session.accessToken!,
+            path: '/api/v2/sos-comercial/dashboard/kpis',
+          );
+      if (mounted && resp.data is Map) {
+        setState(() {
+          _kpis = _AdvisorKpis.fromJson(Map<String, dynamic>.from(resp.data as Map));
+        });
+      }
+    } catch (_) {
+      // En modo offline se oculta silenciosamente o conserva los últimos KPIs en memoria
+    } finally {
+      if (mounted) setState(() => _loadingKpis = false);
+    }
+  }
 
   Future<void> _runQuickSync() async {
     final session = ref.read(sessionControllerProvider);
@@ -24,6 +91,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             license: session.license!,
             accessToken: session.accessToken!,
           );
+      await _loadKpis();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -53,6 +121,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final user = session.user;
     final modules = license?.modules;
     final colors = Theme.of(context).colorScheme;
+    final symbol = user?.currencySymbol ?? '\$';
+    final fmt = NumberFormat('#,##0', 'es_CO');
 
     return Scaffold(
       appBar: AppBar(
@@ -74,100 +144,180 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Tarjeta de bienvenida + estado de licencia
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [colors.secondary, colors.secondary.withOpacity(0.9)],
+      body: RefreshIndicator(
+        onRefresh: _loadKpis,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          children: [
+            // Tarjeta de bienvenida + estado de licencia
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [colors.secondary, colors.secondary.withOpacity(0.9)],
+                ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border(bottom: BorderSide(color: colors.primary, width: 3)),
               ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border(bottom: BorderSide(color: colors.primary, width: 3)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hola, ${user?.name ?? 'Asesor'}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${license?.companyName ?? ''} · ${license?.planName ?? ''}',
-                  style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _HeaderPill(label: 'Odoo ${license?.odoo.version ?? ''}'),
-                    _HeaderPill(
-                      label: pendingCount == 0
-                          ? 'Al día'
-                          : '$pendingCount pendientes',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hola, ${user?.name ?? 'Asesor'}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${license?.companyName ?? ''} · ${license?.planName ?? ''}',
+                    style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _HeaderPill(label: 'Odoo ${license?.odoo.version ?? ''}'),
+                      _HeaderPill(
+                        label: pendingCount == 0 ? 'Al día' : '$pendingCount pendientes',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Dashboard de Metas del Asesor
+            if (_kpis != null || _loadingKpis) ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: _kpis == null
+                      ? const Row(
+                          children: [
+                            SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            SizedBox(width: 10),
+                            Text('Cargando desempeño del mes...'),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Mi Desempeño del Mes',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                                  onPressed: _loadingKpis ? null : _loadKpis,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            _GoalBar(
+                              label: 'Ventas (${_kpis!.ordersMonthCount} pedidos)',
+                              current: _kpis!.salesMonth,
+                              target: _kpis!.salesTarget,
+                              symbol: symbol,
+                              fmt: fmt,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(height: 12),
+                            _GoalBar(
+                              label: 'Recaudo de Cartera',
+                              current: _kpis!.collectionsMonth,
+                              target: _kpis!.collectionsTarget,
+                              symbol: symbol,
+                              fmt: fmt,
+                              color: Colors.teal.shade700,
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                _MiniKpi(
+                                  label: 'Visitas Hoy',
+                                  value: '${_kpis!.visitsToday}',
+                                  color: colors.secondary,
+                                ),
+                                _MiniKpi(
+                                  label: 'Visitas Mes',
+                                  value: '${_kpis!.visitsMonth}',
+                                  color: colors.secondary,
+                                ),
+                                _MiniKpi(
+                                  label: 'Efectividad',
+                                  value: '${_kpis!.effectivenessPct.toStringAsFixed(0)}%',
+                                  color: Colors.green.shade700,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                 ),
-              ],
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            const Text(
+              'Módulos Habilitados',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
-          ),
-          const SizedBox(height: 20),
+            const SizedBox(height: 10),
 
-          const Text(
-            'Módulos Habilitados',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
+            if (modules?.routes == true)
+              _ModuleCard(
+                icon: Icons.route_rounded,
+                color: Colors.indigo.shade600,
+                title: 'Mi Ruta de Hoy',
+                subtitle: 'Clientes programados, avance diario y cómo llegar',
+                onTap: () => context.push('/routes'),
+              ),
 
-          if (modules?.routes == true)
+            if (modules?.customers == true)
+              _ModuleCard(
+                icon: Icons.people_alt_rounded,
+                color: colors.primary,
+                title: 'Clientes y Visitas',
+                subtitle: modules?.visitsGps == true
+                    ? 'Directorio, cartera y reporte de visitas GPS'
+                    : 'Directorio de clientes y ficha comercial',
+                onTap: () => context.push('/customers'),
+              ),
+
+            if (modules?.catalog == true)
+              _ModuleCard(
+                icon: Icons.inventory_2_rounded,
+                color: colors.secondary,
+                title: 'Catálogo de Productos',
+                subtitle: modules?.pricelists == true
+                    ? 'Precios, tarifas por cliente, escáner e inventario'
+                    : 'Precios, escáner de barras e inventario',
+                onTap: () => context.push('/catalog'),
+              ),
+
             _ModuleCard(
-              icon: Icons.route_rounded,
-              color: Colors.indigo.shade600,
-              title: 'Mi Ruta de Hoy',
-              subtitle: 'Clientes programados, avance diario y cómo llegar',
-              onTap: () => context.push('/routes'),
+              icon: Icons.sync_rounded,
+              color: Colors.teal.shade700,
+              title: 'Sincronización y Cola Offline',
+              subtitle: pendingCount == 0
+                  ? 'Sin envíos pendientes · Consultar estado'
+                  : '$pendingCount registros esperando sincronización',
+              onTap: () => context.push('/sync'),
             ),
-
-          if (modules?.customers == true)
-            _ModuleCard(
-              icon: Icons.people_alt_rounded,
-              color: colors.primary,
-              title: 'Clientes y Visitas',
-              subtitle: modules?.visitsGps == true
-                  ? 'Directorio, cartera y reporte de visitas GPS'
-                  : 'Directorio de clientes y ficha comercial',
-              onTap: () => context.push('/customers'),
-            ),
-
-          if (modules?.catalog == true)
-            _ModuleCard(
-              icon: Icons.inventory_2_rounded,
-              color: colors.secondary,
-              title: 'Catálogo de Productos',
-              subtitle: modules?.pricelists == true
-                  ? 'Precios, tarifas por cliente e inventario'
-                  : 'Precios, códigos de barras e inventario',
-              onTap: () => context.push('/catalog'),
-            ),
-
-          _ModuleCard(
-            icon: Icons.sync_rounded,
-            color: Colors.teal.shade700,
-            title: 'Sincronización y Cola Offline',
-            subtitle: pendingCount == 0
-                ? 'Sin envíos pendientes · Consultar estado'
-                : '$pendingCount registros esperando sincronización',
-            onTap: () => context.push('/sync'),
-          ),
-        ],
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _syncing ? null : _runQuickSync,
@@ -181,6 +331,90 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               )
             : const Icon(Icons.sync),
         label: Text(_syncing ? 'Sincronizando...' : 'Sincronizar'),
+      ),
+    );
+  }
+}
+
+class _GoalBar extends StatelessWidget {
+  final String label;
+  final double current;
+  final double target;
+  final String symbol;
+  final NumberFormat fmt;
+  final Color color;
+
+  const _GoalBar({
+    required this.label,
+    required this.current,
+    required this.target,
+    required this.symbol,
+    required this.fmt,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
+    final pct = target > 0 ? (current / target) * 100.0 : 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+            Text(
+              target > 0
+                  ? '$symbol${fmt.format(current)} / $symbol${fmt.format(target)} (${pct.toStringAsFixed(0)}%)'
+                  : '$symbol${fmt.format(current)}',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color),
+            ),
+          ],
+        ),
+        if (target > 0) ...[
+          const SizedBox(height: 5),
+          LinearProgressIndicator(
+            value: ratio,
+            minHeight: 7,
+            borderRadius: BorderRadius.circular(99),
+            color: color,
+            backgroundColor: const Color(0xFFE4DED9),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _MiniKpi extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _MiniKpi({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F2F0),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
+          ],
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/signature_pad_dialog.dart';
 import '../../receipts/receipt_service.dart';
 
 final customerInvoicesProvider = StreamProvider.family<List<Invoice>, int>((ref, partnerId) {
@@ -43,6 +44,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   final Set<int> _selectedInvoiceIds = {};
   Uint8List? _proofBytes;
   String? _proofBase64;
+  SignatureResult? _signature;
   bool _saving = false;
 
   @override
@@ -90,6 +92,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               : _refCtrl.text.trim(),
           'invoice_ids': _selectedInvoiceIds.toList(),
           'evidence_base64': _proofBase64,
+          'signature_base64': _signature?.base64,
           'created_at_mobile': DateTime.now().toUtc().toIso8601String(),
         },
       );
@@ -140,6 +143,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               methodName: methodName,
               paymentRef: payRef,
               currencySymbol: symbol,
+              signatureBytes: _signature?.pngBytes,
             ),
           );
         } else {
@@ -332,6 +336,32 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 icon: const Icon(Icons.camera_alt_outlined),
                 label: Text(
                   _proofBytes != null ? 'Cambiar foto comprobante' : 'Adjuntar Foto Comprobante (opcional)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (_signature != null) ...[
+                Container(
+                  height: 90,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.green.shade300),
+                  ),
+                  child: Image.memory(_signature!.pngBytes, fit: BoxFit.contain),
+                ),
+                const SizedBox(height: 8),
+              ],
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final sig = await SignaturePadDialog.show(context, title: 'Firma de Recaudo');
+                  if (sig != null && mounted) setState(() => _signature = sig);
+                },
+                icon: Icon(
+                  _signature != null ? Icons.verified_rounded : Icons.draw_rounded,
+                  color: _signature != null ? Colors.green : null,
+                ),
+                label: Text(
+                  _signature != null ? 'Cambiar Firma del Cliente' : 'Firma Digital del Cliente (opcional)',
                 ),
               ),
               const SizedBox(height: 22),
