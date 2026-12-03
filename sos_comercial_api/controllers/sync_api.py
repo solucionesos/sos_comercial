@@ -1,0 +1,337 @@
+import base64
+
+from odoo import fields, http
+from odoo.http import Response, request
+
+from .utils import (
+    json_error,
+    json_ok,
+    parse_iso_utc,
+    parse_pagination,
+    require_api_token,
+    to_iso_utc,
+)
+
+
+class SosComercialSyncController(http.Controller):
+
+    @http.route(
+        '/api/v2/sos-comercial/catalog',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_catalog(self, **kw):
+        env = request.sos_env
+        limit, offset = parse_pagination(kw)
+        updated_since = parse_iso_utc(kw.get('updated_since'))
+
+        domain = [('sale_ok', '=', True)]
+        if updated_since:
+            domain.append(('write_date', '>=', fields.Datetime.to_string(updated_since)))
+            ctx_model = env['product.product'].with_context(active_test=False)
+        else:
+            ctx_model = env['product.product']
+
+        total = ctx_model.search_count(domain)
+        products = ctx_model.search(domain, limit=limit, offset=offset, order='id asc')
+
+        items = []
+        for p in products:
+            taxes = [
+                {'id': t.id, 'name': t.name, 'amount': t.amount}
+                for t in p.taxes_id
+                if not t.company_id or t.company_id == request.sos_user.company_id
+            ]
+            items.append({
+                'id': p.id,
+                'product_tmpl_id': p.product_tmpl_id.id,
+                'name': p.display_name or p.name,
+                'default_code': p.default_code or '',
+                'barcode': p.barcode or '',
+                'list_price': float(p.list_price or 0.0),
+                'qty_available': float(getattr(p, 'qty_available', 0.0) or 0.0),
+                'uom_name': p.uom_id.name if p.uom_id else 'Und',
+                'category_id': p.categ_id.id if p.categ_id else None,
+                'category_name': p.categ_id.complete_name if p.categ_id else 'General',
+                'taxes': taxes,
+                'has_image': bool(p.image_128),
+                'image_url': f'/api/v2/sos-comercial/catalog/{p.id}/image' if p.image_128 else None,
+                'active': bool(p.active),
+                'write_date': to_iso_utc(p.write_date),
+            })
+
+        return json_ok(
+            data=items,
+            meta={
+                'total': total,
+                'limit': limit,
+                'offset': offset,
+                'has_more': (offset + len(items)) < total,
+                'server_time': to_iso_utc(fields.Datetime.now()),
+            },
+        )
+
+    @http.route(
+        '/api/v2/sos-comercial/catalog/<int:product_id>/image',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_product_image(self, product_id, **kw):
+        product = request.sos_env['product.product'].browse(product_id)
+        if not product.exists() or not product.image_128:
+            return json_error('IMAGE_NOT_FOUND', 'El producto no tiene imagen disponible.', status=404)
+
+        img_bytes = base64.b64decode(product.image_128)
+        etag = f'"prod-{product.id}-{int(product.write_date.timestamp()) if product.write_date else 0}"'
+        if request.httprequest.headers.get('If-None-Match') == etag:
+            return Response(status=304)
+
+        return Response(
+            img_bytes,
+            status=200,
+            headers=[
+                ('Content-Type', 'image/png'),
+                ('Cache-Control', 'private, max-age=86400'),
+                ('ETag', etag),
+            ],
+        )
+
+    @http.route(
+        '/api/v2/sos-comercial/pricelists',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_pricelists(self, **kw):
+        env = request.sos_env
+        company = request.sos_user.company_id
+        pricelists = env['product.pricelist'].search([
+            ('active', '=', True),
+            '|', ('company_id', '=', False), ('company_id', '=', company.id),
+        ])
+
+        result = []
+        for pl in pricelists:
+            rules = []
+            for item in pl.item_ids:
+                rules.append({
+                    'id': item.id,
+                    'applied_on': item.applied_on,
+                    'product_id': item.product_id.id if item.product_id else None,
+                    'product_tmpl_id': item.product_tmpl_id.id if item.product_tmpl_id else None,
+                    'categ_id': item.categ_id.id if item.categ_id else None,
+                    'min_quantity': float(item.min_quantity or 0.0),
+                    'compute_price': item.compute_price,
+                    'fixed_price': float(item.fixed_price or 0.0),
+                    'percent_price': float(item.percent_price or 0.0),
+                    'date_start': to_iso_utc(item.date_start),
+                    'date_end': to_iso_utc(item.date_end),
+                })
+            result.append({
+                'id': pl.id,
+                'name': pl.name,
+                'currency_name': pl.currency_id.name if pl.currency_id else 'COP',
+                'items': rules,
+            })
+
+        return json_ok(
+            data=result,
+            meta={'total': len(result), 'server_time': to_iso_utc(fields.Datetime.now())},
+        )
+
+    @http.route(
+        '/api/v2/sos-comercial/customers',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_customers(self, **kw):
+        env = request.sos_env
+        user = request.sos_user
+        limit, offset = parse_pagination(kw)
+        updated_since = parse_iso_utc(kw.get('updated_since'))
+
+        domain = ['|', ('customer_rank', '>', 0), ('is_company', '=', True)]
+        if user.company_id.sos_filter_customers_by_user and not user.has_group('sales_team.group_sale_manager'):
+            domain.append(('user_id', '=', user.id))
+
+        if updated_since:
+            domain.append(('write_date', '>=', fields.Datetime.to_string(updated_since)))
+            ctx_model = env['res.partner'].with_context(active_test=False)
+        else:
+            ctx_model = env['res.partner']
+
+        total = ctx_model.search_count(domain)
+        partners = ctx_model.search(domain, limit=limit, offset=offset, order='id asc')
+
+        today = fields.Date.context_today(user)
+        # Calcular saldo vencido real por cliente en una sola consulta agrupada
+        partner_ids = partners.ids
+        overdue_map = {}
+        if partner_ids:
+            overdue_invs = env['account.move'].sudo().search([
+                ('partner_id', 'in', partner_ids),
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                ('amount_residual', '>', 0),
+                ('invoice_date_due', '<', today),
+            ])
+            for inv in overdue_invs:
+                pid = inv.partner_id.id
+                overdue_map[pid] = overdue_map.get(pid, 0.0) + float(inv.amount_residual)
+
+        items = []
+        for c in partners:
+            total_due = round(float(getattr(c, 'credit', 0.0) or 0.0), 2)
+            overdue_amt = round(overdue_map.get(c.id, 0.0), 2)
+            items.append({
+                'id': c.id,
+                'name': c.name,
+                'vat': c.vat or '',
+                'phone': c.phone or '',
+                'mobile': c.mobile or '',
+                'email': c.email or '',
+                'street': c.street or '',
+                'city': c.city or '',
+                'pricelist_id': c.property_product_pricelist.id if c.property_product_pricelist else None,
+                'payment_term_name': c.property_payment_term_id.name if c.property_payment_term_id else '',
+                'credit_limit': round(float(getattr(c, 'credit_limit', 0.0) or 0.0), 2),
+                'total_due': total_due,
+                'overdue_amount': overdue_amt,
+                'latitude': float(c.sos_latitude or 0.0),
+                'longitude': float(c.sos_longitude or 0.0),
+                'active': bool(c.active),
+                'write_date': to_iso_utc(c.write_date),
+            })
+
+        return json_ok(
+            data=items,
+            meta={
+                'total': total,
+                'limit': limit,
+                'offset': offset,
+                'has_more': (offset + len(items)) < total,
+                'server_time': to_iso_utc(fields.Datetime.now()),
+            },
+        )
+
+    @http.route(
+        '/api/v2/sos-comercial/invoices',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_invoices(self, **kw):
+        env = request.sos_env
+        user = request.sos_user
+        limit, offset = parse_pagination(kw)
+        updated_since = parse_iso_utc(kw.get('updated_since'))
+
+        domain = [
+            ('move_type', '=', 'out_invoice'),
+            ('state', '=', 'posted'),
+            ('amount_residual', '>', 0),
+        ]
+        if kw.get('partner_id'):
+            try:
+                domain.append(('partner_id', '=', int(kw['partner_id'])))
+            except ValueError:
+                return json_error('INVALID_PARAM', 'partner_id debe ser entero.', status=400)
+        elif user.company_id.sos_filter_customers_by_user and not user.has_group('sales_team.group_sale_manager'):
+            domain.append(('partner_id.user_id', '=', user.id))
+
+        if updated_since:
+            domain.append(('write_date', '>=', fields.Datetime.to_string(updated_since)))
+
+        model = env['account.move'].sudo()
+        total = model.search_count(domain)
+        invoices = model.search(domain, limit=limit, offset=offset, order='invoice_date_due asc, id asc')
+
+        today = fields.Date.context_today(user)
+        items = []
+        for inv in invoices:
+            due_date = inv.invoice_date_due or inv.invoice_date
+            days_overdue = (today - due_date).days if (due_date and today > due_date) else 0
+            items.append({
+                'id': inv.id,
+                'name': inv.name,
+                'partner_id': inv.partner_id.id,
+                'invoice_date': inv.invoice_date.isoformat() if inv.invoice_date else None,
+                'invoice_date_due': due_date.isoformat() if due_date else None,
+                'amount_total': round(float(inv.amount_total), 2),
+                'amount_residual': round(float(inv.amount_residual), 2),
+                'days_overdue': days_overdue,
+                'state': inv.payment_state,
+                'write_date': to_iso_utc(inv.write_date),
+            })
+
+        return json_ok(
+            data=items,
+            meta={
+                'total': total,
+                'limit': limit,
+                'offset': offset,
+                'has_more': (offset + len(items)) < total,
+                'server_time': to_iso_utc(fields.Datetime.now()),
+            },
+        )
+
+    @http.route(
+        '/api/v2/sos-comercial/concepts',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_concepts(self, **kw):
+        concepts = request.sos_env['sos.visit.concept'].search([('active', '=', True)], order='sequence asc, id asc')
+        items = [{
+            'id': c.id,
+            'name': c.name,
+            'action_type': c.action_type,
+            'requires_photo': bool(c.requires_photo),
+            'requires_notes': bool(c.requires_notes),
+            'sequence': c.sequence,
+            'active': bool(c.active),
+        } for c in concepts]
+        return json_ok(
+            data=items,
+            meta={'total': len(items), 'server_time': to_iso_utc(fields.Datetime.now())},
+        )
+
+    @http.route(
+        '/api/v2/sos-comercial/payment-methods',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_payment_methods(self, **kw):
+        company = request.sos_user.company_id
+        journals = request.sos_env['account.journal'].sudo().search([
+            ('type', 'in', ('cash', 'bank')),
+            ('company_id', '=', company.id),
+        ], order='type desc, name asc')
+        items = [{
+            'id': j.id,
+            'name': j.name,
+            'type': j.type,
+        } for j in journals]
+        return json_ok(
+            data=items,
+            meta={'total': len(items), 'server_time': to_iso_utc(fields.Datetime.now())},
+        )

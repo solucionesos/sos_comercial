@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="concept_toma_pedido" model="sos.visit.concept">
+            <field name="name">Toma de Pedido</field>
+            <field name="sequence">10</field>
+            <field name="action_type">order</field>
+            <field name="requires_notes" eval="False"/>
+            <field name="requires_photo" eval="False"/>
+        </record>
+        <record id="concept_recaudo" model="sos.visit.concept">
+            <field name="name">Recaudo de Cartera</field>
+            <field name="sequence">20</field>
+            <field name="action_type">payment</field>
+            <field name="requires_notes" eval="False"/>
+            <field name="requires_photo" eval="False"/>
+        </record>
+        <record id="concept_entrega_muestras" model="sos.visit.concept">
+            <field name="name">Entrega de Muestras / Material POP</field>
+            <field name="sequence">30</field>
+            <field name="action_type">note</field>
+            <field name="requires_notes" eval="True"/>
+            <field name="requires_photo" eval="False"/>
+        </record>
+        <record id="concept_visita_no_exitosa" model="sos.visit.concept">
+            <field name="name">Visita No Exitosa</field>
+            <field name="sequence">40</field>
+            <field name="action_type">note</field>
+            <field name="requires_notes" eval="True"/>
+            <field name="requires_photo" eval="False"/>
+        </record>
+    </data>
+</odoo>
