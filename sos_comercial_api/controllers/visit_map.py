@@ -41,15 +41,16 @@ class SosComercialVisitMapController(http.Controller):
     def render_map(self, **kw):
         domain = []
 
-        user_id = kw.get('user_id')
+        raw_user_ids = request.httprequest.args.getlist('user_id')
+        selected_user_ids = [int(uid) for uid in raw_user_ids if uid and uid.isdigit()]
         partner_id = kw.get('partner_id')
         concept_id = kw.get('concept_id')
         date_filter = kw.get('date_filter', 'today')
         start_date_str = kw.get('start_date') or ''
         end_date_str = kw.get('end_date') or ''
 
-        if user_id and user_id != 'all' and user_id.isdigit():
-            domain.append(('user_id', '=', int(user_id)))
+        if selected_user_ids:
+            domain.append(('user_id', 'in', selected_user_ids))
 
         if partner_id and partner_id != 'all' and partner_id.isdigit():
             domain.append(('partner_id', '=', int(partner_id)))
@@ -158,14 +159,16 @@ class SosComercialVisitMapController(http.Controller):
                 'evidence_url': f'/web/image/sos.visit.report/{v.id}/evidence_image' if has_evidence else None,
             })
 
+        user_colors = {u.id: _resolve_user_color(u) for u in users}
         return request.render('sos_comercial_api.visit_map_template', {
             'visits_count': len(visits_payload),
             'visits_json': json.dumps(visits_payload),
             'tz_name': tz_name,
             'users': users,
+            'user_colors': user_colors,
             'partners': partners,
             'concepts': concepts,
-            'selected_user_id': int(user_id) if (user_id and user_id != 'all' and user_id.isdigit()) else 'all',
+            'selected_user_ids': selected_user_ids,
             'selected_partner_id': int(partner_id) if (partner_id and partner_id != 'all' and partner_id.isdigit()) else 'all',
             'selected_concept_id': int(concept_id) if (concept_id and concept_id != 'all' and concept_id.isdigit()) else 'all',
             'date_filter': date_filter,
