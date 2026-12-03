@@ -34,10 +34,16 @@
                 <field name="partner_id"/>
                 <field name="concept_id"/>
                 <field name="action_type" widget="badge"/>
+                <field name="geofence_status" widget="badge"
+                       decoration-success="geofence_status == 'on_site'"
+                       decoration-warning="geofence_status == 'nearby'"
+                       decoration-danger="geofence_status == 'out_of_range'"
+                       decoration-muted="geofence_status == 'unlocated'"/>
+                <field name="distance_meters" optional="show"/>
                 <field name="order_id"/>
                 <field name="payment_id"/>
-                <field name="latitude"/>
-                <field name="longitude"/>
+                <field name="latitude" optional="hide"/>
+                <field name="longitude" optional="hide"/>
             </tree>
         </field>
     </record>
@@ -47,6 +53,13 @@
         <field name="model">sos.visit.report</field>
         <field name="arch" type="xml">
             <form create="false">
+                <header>
+                    <button name="action_set_partner_location"
+                            type="object"
+                            string="Fijar como Ubicación Oficial del Cliente"
+                            class="btn-primary"
+                            groups="sales_team.group_sale_manager"/>
+                </header>
                 <sheet>
                     <div class="oe_title">
                         <h1><field name="name"/></h1>
@@ -60,7 +73,13 @@
                             <field name="checkin_time"/>
                             <field name="checkout_time"/>
                         </group>
-                        <group string="Geolocalización y Enlaces">
+                        <group string="Geolocalización y Presencia">
+                            <field name="geofence_status" widget="badge"
+                                   decoration-success="geofence_status == 'on_site'"
+                                   decoration-warning="geofence_status == 'nearby'"
+                                   decoration-danger="geofence_status == 'out_of_range'"
+                                   decoration-muted="geofence_status == 'unlocated'"/>
+                            <field name="distance_meters"/>
                             <field name="latitude"/>
                             <field name="longitude"/>
                             <field name="accuracy_meters"/>
@@ -91,10 +110,16 @@
                 <field name="partner_id"/>
                 <field name="user_id"/>
                 <field name="concept_id"/>
+                <filter string="En Sitio" name="filter_on_site" domain="[('geofence_status', '=', 'on_site')]"/>
+                <filter string="Cercana" name="filter_nearby" domain="[('geofence_status', '=', 'nearby')]"/>
+                <filter string="Fuera de Rango" name="filter_out_of_range" domain="[('geofence_status', '=', 'out_of_range')]"/>
+                <filter string="Cliente sin GPS" name="filter_unlocated" domain="[('geofence_status', '=', 'unlocated')]"/>
+                <separator/>
                 <group expand="0" string="Agrupar por">
                     <filter string="Asesor" name="group_user" context="{'group_by': 'user_id'}"/>
                     <filter string="Cliente" name="group_partner" context="{'group_by': 'partner_id'}"/>
                     <filter string="Concepto" name="group_concept" context="{'group_by': 'concept_id'}"/>
+                    <filter string="Validación GPS" name="group_geofence" context="{'group_by': 'geofence_status'}"/>
                     <filter string="Fecha" name="group_date" context="{'group_by': 'checkin_time:day'}"/>
                 </group>
             </search>
