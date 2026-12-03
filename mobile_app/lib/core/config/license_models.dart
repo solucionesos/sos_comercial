@@ -1,0 +1,213 @@
+class OdooConnectionConfig {
+  final String baseUrl;
+  final String database;
+  final String version;
+
+  const OdooConnectionConfig({
+    required this.baseUrl,
+    required this.database,
+    required this.version,
+  });
+
+  factory OdooConnectionConfig.fromJson(Map<String, dynamic> json) {
+    return OdooConnectionConfig(
+      baseUrl: (json['base_url'] ?? '').toString().trim().replaceAll(RegExp(r'/+$'), ''),
+      database: (json['database'] ?? '').toString().trim(),
+      version: (json['version'] ?? '15.0').toString().trim(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'base_url': baseUrl,
+        'database': database,
+        'version': version,
+      };
+}
+
+class ModuleFlags {
+  final bool catalog;
+  final bool pricelists;
+  final bool customers;
+  final bool createCustomers;
+  final bool visitsGps;
+  final bool visitPhotos;
+  final bool orders;
+  final bool paymentsPortfolio;
+
+  const ModuleFlags({
+    this.catalog = true,
+    this.pricelists = false,
+    this.customers = true,
+    this.createCustomers = false,
+    this.visitsGps = true,
+    this.visitPhotos = false,
+    this.orders = true,
+    this.paymentsPortfolio = false,
+  });
+
+  factory ModuleFlags.fromJson(Map<String, dynamic>? json) {
+    final map = json ?? const {};
+    return ModuleFlags(
+      catalog: map['catalog'] == true,
+      pricelists: map['pricelists'] == true,
+      customers: map['customers'] == true,
+      createCustomers: map['create_customers'] == true,
+      visitsGps: map['visits_gps'] == true,
+      visitPhotos: map['visit_photos'] == true,
+      orders: map['orders'] == true,
+      paymentsPortfolio: map['payments_portfolio'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'catalog': catalog,
+        'pricelists': pricelists,
+        'customers': customers,
+        'create_customers': createCustomers,
+        'visits_gps': visitsGps,
+        'visit_photos': visitPhotos,
+        'orders': orders,
+        'payments_portfolio': paymentsPortfolio,
+      };
+}
+
+class BrandingConfig {
+  final String appTitle;
+  final String primaryColorHex;
+  final String secondaryColorHex;
+  final String logoUrl;
+
+  const BrandingConfig({
+    this.appTitle = 'SOS Comercial',
+    this.primaryColorHex = '#E17726',
+    this.secondaryColorHex = '#51344D',
+    this.logoUrl = '',
+  });
+
+  factory BrandingConfig.fromJson(Map<String, dynamic>? json) {
+    final map = json ?? const {};
+    return BrandingConfig(
+      appTitle: (map['app_title'] ?? 'SOS Comercial').toString(),
+      primaryColorHex: (map['primary_color'] ?? '#E17726').toString(),
+      secondaryColorHex: (map['secondary_color'] ?? '#51344D').toString(),
+      logoUrl: (map['logo_url'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'app_title': appTitle,
+        'primary_color': primaryColorHex,
+        'secondary_color': secondaryColorHex,
+        'logo_url': logoUrl,
+      };
+}
+
+class LicenseProfile {
+  final String companyCode;
+  final String companyName;
+  final String status;
+  final String planName;
+  final String? expiresAt;
+  final int offlineGraceDays;
+  final int maxUsers;
+  final OdooConnectionConfig odoo;
+  final ModuleFlags modules;
+  final BrandingConfig branding;
+  final String licenseSignature;
+  final String issuedAt;
+
+  const LicenseProfile({
+    required this.companyCode,
+    required this.companyName,
+    required this.status,
+    required this.planName,
+    required this.expiresAt,
+    required this.offlineGraceDays,
+    required this.maxUsers,
+    required this.odoo,
+    required this.modules,
+    required this.branding,
+    required this.licenseSignature,
+    required this.issuedAt,
+  });
+
+  factory LicenseProfile.fromJson(Map<String, dynamic> json) {
+    return LicenseProfile(
+      companyCode: (json['company_code'] ?? '').toString(),
+      companyName: (json['company_name'] ?? '').toString(),
+      status: (json['status'] ?? 'active').toString(),
+      planName: (json['plan_name'] ?? 'Estándar').toString(),
+      expiresAt: json['expires_at']?.toString(),
+      offlineGraceDays: (json['offline_grace_days'] as num?)?.toInt() ?? 7,
+      maxUsers: (json['max_users'] as num?)?.toInt() ?? 5,
+      odoo: OdooConnectionConfig.fromJson(
+        Map<String, dynamic>.from(json['odoo'] ?? const {}),
+      ),
+      modules: ModuleFlags.fromJson(
+        json['modules'] is Map ? Map<String, dynamic>.from(json['modules']) : null,
+      ),
+      branding: BrandingConfig.fromJson(
+        json['branding'] is Map ? Map<String, dynamic>.from(json['branding']) : null,
+      ),
+      licenseSignature: (json['license_signature'] ?? '').toString(),
+      issuedAt: (json['issued_at'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'company_code': companyCode,
+        'company_name': companyName,
+        'status': status,
+        'plan_name': planName,
+        'expires_at': expiresAt,
+        'offline_grace_days': offlineGraceDays,
+        'max_users': maxUsers,
+        'odoo': odoo.toJson(),
+        'modules': modules.toJson(),
+        'branding': branding.toJson(),
+        'license_signature': licenseSignature,
+        'issued_at': issuedAt,
+      };
+}
+
+class SessionUser {
+  final int id;
+  final String name;
+  final String login;
+  final int companyId;
+  final String companyName;
+  final String currencySymbol;
+  final String currencyName;
+
+  const SessionUser({
+    required this.id,
+    required this.name,
+    required this.login,
+    required this.companyId,
+    required this.companyName,
+    required this.currencySymbol,
+    required this.currencyName,
+  });
+
+  factory SessionUser.fromJson(Map<String, dynamic> json) {
+    return SessionUser(
+      id: (json['id'] as num).toInt(),
+      name: (json['name'] ?? '').toString(),
+      login: (json['login'] ?? '').toString(),
+      companyId: (json['company_id'] as num?)?.toInt() ?? 1,
+      companyName: (json['company_name'] ?? '').toString(),
+      currencySymbol: (json['currency_symbol'] ?? '\$').toString(),
+      currencyName: (json['currency_name'] ?? 'COP').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'login': login,
+        'company_id': companyId,
+        'company_name': companyName,
+        'currency_symbol': currencySymbol,
+        'currency_name': currencyName,
+      };
+}
