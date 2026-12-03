@@ -1,5 +1,0 @@
-id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_sales_visit_report_user,sales.visit.report.user,model_sales_visit_report,base.group_user,1,1,1,0
-access_sales_visit_report_manager,sales.visit.report.manager,model_sales_visit_report,sales_team.group_sale_manager,1,1,1,1
-access_sales_visit_concept_user,sales.visit.concept.user,model_sales_visit_concept,base.group_user,1,1,1,0
-access_sales_visit_concept_manager,sales.visit.concept.manager,model_sales_visit_concept,sales_team.group_sale_manager,1,1,1,1
