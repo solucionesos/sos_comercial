@@ -7,8 +7,8 @@ plugins {
 
 android {
     namespace = "com.solucionesos.sos_comercial"
-    compileSdk = 35
-    ndkVersion = flutter.ndkVersion
+    compileSdk = 36
+    ndkVersion = "26.1.10909125"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -21,8 +21,8 @@ android {
 
     defaultConfig {
         applicationId = "com.solucionesos.sos_comercial"
-        minSdk = 21
-        targetSdk = 34
+        minSdk = 23
+        targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
