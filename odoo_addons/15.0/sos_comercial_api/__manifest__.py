@@ -1,0 +1,20 @@
+{
+    'name': 'SOS Comercial API v2',
+    'version': '15.0.2.0.0',
+    'category': 'Sales',
+    'summary': 'API REST v2, gestión de visitas GPS y mapa interactivo para la App Android SOS Comercial',
+    'author': 'Soluciones Open Source',
+    'website': 'https://solucionesos.com',
+    'license': 'LGPL-3',
+    'depends': ['base', 'sale_management', 'account', 'contacts', 'stock'],
+    'data': [
+        'security/ir.model.access.csv',
+        'data/ir_sequence_data.xml',
+        'data/visit_concept_data.xml',
+        'views/res_config_views.xml',
+        'views/visit_map_templates.xml',
+        'views/visit_views.xml',
+    ],
+    'installable': True,
+    'application': True,
+}

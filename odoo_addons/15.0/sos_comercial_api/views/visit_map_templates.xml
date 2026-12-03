@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="visit_map_template" name="Mapa de Visitas GPS — SOS Comercial">
+        <t t-call="web.layout">
+            <t t-set="title">Mapa de Visitas GPS | SOS Comercial</t>
+            <t t-set="head">
+                <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+                <style>
+                    body { margin: 0; font-family: 'Roboto', Arial, sans-serif; background: #f5f2f0; }
+                    .sos-header {
+                        background: #51344D; color: #fff; padding: 12px 20px;
+                        border-bottom: 3px solid #E17726; display: flex;
+                        justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+                    }
+                    .sos-header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+                    .sos-badge { background: #E17726; color: #fff; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+                    .sos-filters {
+                        background: #fff; padding: 12px 20px; border-bottom: 1px solid #e4ded9;
+                        display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+                    }
+                    .sos-field { display: flex; flex-direction: column; gap: 4px; }
+                    .sos-field label { font-size: 12px; font-weight: 600; color: #51344D; }
+                    .sos-field select, .sos-field input {
+                        padding: 6px 10px; border: 1px solid #d5cdc7; border-radius: 6px; font-size: 13px;
+                    }
+                    .sos-btn {
+                        background: #E17726; color: #fff; border: none; padding: 8px 16px;
+                        border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
+                    }
+                    .sos-btn:hover { background: #c96519; }
+                    #sos-map { width: 100%; height: calc(100vh - 135px); }
+                </style>
+            </t>
+
+            <div class="sos-header">
+                <h1>SOS Comercial • Mapa de Visitas GPS</h1>
+                <div>
+                    <span class="sos-badge"><t t-esc="visits_count"/> visitas en mapa</span>
+                </div>
+            </div>
+
+            <form method="GET" action="/sos_comercial/map" class="sos-filters">
+                <div class="sos-field">
+                    <label>Asesor</label>
+                    <select name="user_id">
+                        <option value="all" t-att-selected="'selected' if selected_user_id == 'all' else None">Todos</option>
+                        <t t-foreach="users" t-as="u">
+                            <option t-att-value="u.id" t-att-selected="'selected' if selected_user_id == u.id else None">
+                                <t t-esc="u.name"/>
+                            </option>
+                        </t>
+                    </select>
+                </div>
+
+                <div class="sos-field">
+                    <label>Cliente</label>
+                    <select name="partner_id">
+                        <option value="all" t-att-selected="'selected' if selected_partner_id == 'all' else None">Todos</option>
+                        <t t-foreach="partners" t-as="p">
+                            <option t-att-value="p.id" t-att-selected="'selected' if selected_partner_id == p.id else None">
+                                <t t-esc="p.name"/>
+                            </option>
+                        </t>
+                    </select>
+                </div>
+
+                <div class="sos-field">
+                    <label>Concepto</label>
+                    <select name="concept_id">
+                        <option value="all" t-att-selected="'selected' if selected_concept_id == 'all' else None">Todos</option>
+                        <t t-foreach="concepts" t-as="c">
+                            <option t-att-value="c.id" t-att-selected="'selected' if selected_concept_id == c.id else None">
+                                <t t-esc="c.name"/>
+                            </option>
+                        </t>
+                    </select>
+                </div>
+
+                <div class="sos-field">
+                    <label>Período</label>
+                    <select name="date_filter" id="dateFilter" onchange="toggleCustomDates()">
+                        <option value="today" t-att-selected="'selected' if date_filter == 'today' else None">Hoy</option>
+                        <option value="week" t-att-selected="'selected' if date_filter == 'week' else None">Esta Semana</option>
+                        <option value="month" t-att-selected="'selected' if date_filter == 'month' else None">Este Mes</option>
+                        <option value="year" t-att-selected="'selected' if date_filter == 'year' else None">Este Año</option>
+                        <option value="custom" t-att-selected="'selected' if date_filter == 'custom' else None">Personalizado</option>
+                    </select>
+                </div>
+
+                <div class="sos-field" id="customStartWrap" style="display:none;">
+                    <label>Desde</label>
+                    <input type="date" name="start_date" t-att-value="start_date"/>
+                </div>
+                <div class="sos-field" id="customEndWrap" style="display:none;">
+                    <label>Hasta</label>
+                    <input type="date" name="end_date" t-att-value="end_date"/>
+                </div>
+
+                <button type="submit" class="sos-btn">Filtrar</button>
+            </form>
+
+            <div id="sos-map"/>
+
+            <script id="visits-data" type="application/json"><t t-esc="visits_json"/></script>
+            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"/>
+            <script type="text/javascript">//<![CDATA[
+                function toggleCustomDates() {
+                    var isCustom = document.getElementById('dateFilter').value === 'custom';
+                    document.getElementById('customStartWrap').style.display = isCustom ? 'flex' : 'none';
+                    document.getElementById('customEndWrap').style.display = isCustom ? 'flex' : 'none';
+                }
+                toggleCustomDates();
+
+                function escapeHtml(s) {
+                    return String(s || '').replace(/[&<>"']/g, function (c) {
+                        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+                    });
+                }
+
+                var map = L.map('sos-map').setView([6.2442, -75.5812], 6);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: 'OpenStreetMap'
+                }).addTo(map);
+
+                var visits = [];
+                try {
+                    visits = JSON.parse(document.getElementById('visits-data').textContent || '[]');
+                } catch (e) {
+                    visits = [];
+                }
+
+                var markers = [];
+                visits.forEach(function (v) {
+                    var html = '<div style="font-size:13px;line-height:1.45;">'
+                        + '<strong style="color:#51344D;font-size:14px;">' + escapeHtml(v.name) + '</strong><br/>'
+                        + '<b>Asesor:</b> ' + escapeHtml(v.user_name) + '<br/>'
+                        + '<b>Cliente:</b> ' + escapeHtml(v.partner_name) + '<br/>'
+                        + '<b>Concepto:</b> ' + escapeHtml(v.concept_name) + '<br/>'
+                        + '<b>Fecha:</b> ' + escapeHtml(v.checkin_time) + '<br/>';
+                    if (v.description) {
+                        html += '<b>Notas:</b> ' + escapeHtml(v.description) + '<br/>';
+                    }
+                    if (v.order_id) {
+                        html += '<b>Pedido:</b> <a target="_blank" href="/web#id=' + v.order_id + '&model=sale.order&view_type=form">' + escapeHtml(v.order_name) + '</a><br/>';
+                    }
+                    if (v.payment_id) {
+                        html += '<b>Recaudo:</b> <a target="_blank" href="/web#id=' + v.payment_id + '&model=account.payment&view_type=form">' + escapeHtml(v.payment_name) + '</a><br/>';
+                    }
+                    html += '</div>';
+                    var marker = L.marker([v.latitude, v.longitude]).addTo(map).bindPopup(html);
+                    markers.push(marker);
+                });
+
+                if (markers.length > 0) {
+                    var group = new L.featureGroup(markers);
+                    map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
+                }
+            //]]></script>
+        </t>
+    </template>
+</odoo>
