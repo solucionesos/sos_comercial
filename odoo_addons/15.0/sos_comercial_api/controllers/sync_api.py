@@ -166,7 +166,22 @@ class SosComercialSyncController(http.Controller):
             domain.append(('user_id', '=', user.id))
 
         if updated_since:
-            domain.append(('write_date', '>=', fields.Datetime.to_string(updated_since)))
+            since_str = fields.Datetime.to_string(updated_since)
+            # res.partner.credit es computado y no actualiza partner.write_date al pagar/conciliar:
+            # incluimos clientes con facturas o pagos modificados desde updated_since.
+            changed_move_partners = env['account.move'].sudo().search([
+                ('write_date', '>=', since_str),
+                ('partner_id', '!=', False),
+            ]).mapped('partner_id').ids
+            changed_pay_partners = env['account.payment'].sudo().search([
+                ('write_date', '>=', since_str),
+                ('partner_id', '!=', False),
+            ]).mapped('partner_id').ids
+            dirty_partner_ids = list(set(changed_move_partners + changed_pay_partners))
+            if dirty_partner_ids:
+                domain += ['|', ('write_date', '>=', since_str), ('id', 'in', dirty_partner_ids)]
+            else:
+                domain.append(('write_date', '>=', since_str))
             ctx_model = env['res.partner'].with_context(active_test=False)
         else:
             ctx_model = env['res.partner']
