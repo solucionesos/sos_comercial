@@ -99,6 +99,20 @@ class PaymentMethods extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class RouteStops extends Table {
+  IntColumn get id => integer()();
+  IntColumn get routeId => integer()();
+  TextColumn get routeName => text()();
+  // 0 = Lunes ... 6 = Domingo
+  IntColumn get dayOfWeek => integer()();
+  IntColumn get sequence => integer().withDefault(const Constant(1))();
+  IntColumn get partnerId => integer()();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class OutboxQueue extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get clientUuid => text().unique()();
@@ -133,6 +147,7 @@ class SyncMetadata extends Table {
     Invoices,
     VisitConcepts,
     PaymentMethods,
+    RouteStops,
     OutboxQueue,
     SyncMetadata,
   ],
@@ -141,7 +156,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(routeStops);
+          }
+        },
+      );
 
   Future<void> clearAllBusinessData() async {
     await transaction(() async {
@@ -151,6 +176,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(invoices).go();
       await delete(visitConcepts).go();
       await delete(paymentMethods).go();
+      await delete(routeStops).go();
       await delete(syncMetadata).go();
     });
   }

@@ -177,6 +177,9 @@ class OutboxSyncService {
     if (modules.visitsGps) {
       counts['concepts'] = await _pullConcepts(license, accessToken);
     }
+    if (modules.routes) {
+      counts['routes'] = await _pullRoutes(license, accessToken);
+    }
     return counts;
   }
 
@@ -430,6 +433,37 @@ class OutboxSyncService {
       });
     });
     await _setLastSync('payment_methods', resp.meta['server_time']?.toString(), list.length);
+    return list.length;
+  }
+
+  Future<int> _pullRoutes(LicenseProfile lic, String token) async {
+    final resp = await _api.getOdoo(
+      odooBaseUrl: lic.odoo.baseUrl,
+      database: lic.odoo.database,
+      accessToken: token,
+      path: '/api/v2/sos-comercial/routes',
+    );
+    final list = (resp.data as List).cast<Map<String, dynamic>>();
+    await _db.transaction(() async {
+      await _db.delete(_db.routeStops).go();
+      if (list.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.routeStops,
+            list.map((m) => RouteStopsCompanion.insert(
+                  id: Value((m['id'] as num).toInt()),
+                  routeId: (m['route_id'] as num).toInt(),
+                  routeName: (m['route_name'] ?? '').toString(),
+                  dayOfWeek: (m['day_of_week'] as num).toInt(),
+                  sequence: Value((m['sequence'] as num?)?.toInt() ?? 1),
+                  partnerId: (m['partner_id'] as num).toInt(),
+                  notes: Value((m['notes'] ?? '').toString()),
+                )),
+          );
+        });
+      }
+    });
+    await _setLastSync('routes', resp.meta['server_time']?.toString(), list.length);
     return list.length;
   }
 

@@ -8,6 +8,7 @@ import '../../features/customers/presentation/customers_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/orders/presentation/order_screen.dart';
 import '../../features/payments/presentation/payment_screen.dart';
+import '../../features/routes/presentation/route_screen.dart';
 import '../../features/sync/presentation/outbox_screen.dart';
 import '../../features/visits/presentation/visit_flow_screen.dart';
 import '../database/app_database.dart';
@@ -38,6 +39,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         if (loc == '/customers/create' && !mods.createCustomers) return '/customers';
         if (loc.startsWith('/customers') && !mods.customers) return '/dashboard';
         if (loc.startsWith('/visit-flow') && !mods.visitsGps) return '/dashboard';
+        if (loc.startsWith('/routes') && !mods.routes) return '/dashboard';
         if (loc.startsWith('/orders') && !mods.orders) return '/dashboard';
         if (loc.startsWith('/payments') && !mods.paymentsPortfolio) return '/dashboard';
       }
@@ -67,6 +69,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/customers/create',
         builder: (context, state) => const CreateCustomerScreen(),
+      ),
+      GoRoute(
+        path: '/routes',
+        builder: (context, state) => const RouteScreen(),
       ),
       GoRoute(
         path: '/visit-flow',

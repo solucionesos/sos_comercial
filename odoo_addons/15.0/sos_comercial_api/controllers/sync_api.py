@@ -354,3 +354,37 @@ class SosComercialSyncController(http.Controller):
             data=items,
             meta={'total': len(items), 'server_time': to_iso_utc(fields.Datetime.now())},
         )
+
+    @http.route(
+        '/api/v2/sos-comercial/routes',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_routes(self, **kw):
+        user = request.sos_user
+        routes = request.sos_env['sos.visit.route'].sudo().search([
+            ('active', '=', True),
+            ('user_id', '=', user.id),
+            ('company_id', '=', user.company_id.id),
+        ], order='day_of_week asc, id asc')
+
+        items = []
+        for route in routes:
+            for idx, line in enumerate(route.line_ids.sorted(key=lambda l: (l.sequence, l.id)), start=1):
+                items.append({
+                    'id': line.id,
+                    'route_id': route.id,
+                    'route_name': route.name,
+                    'day_of_week': int(route.day_of_week),
+                    'sequence': idx,
+                    'partner_id': line.partner_id.id,
+                    'notes': line.notes or '',
+                })
+
+        return json_ok(
+            data=items,
+            meta={'total': len(items), 'server_time': to_iso_utc(fields.Datetime.now())},
+        )

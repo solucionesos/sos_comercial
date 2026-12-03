@@ -2842,6 +2842,375 @@ class PaymentMethodsCompanion extends UpdateCompanion<PaymentMethod> {
   }
 }
 
+class $RouteStopsTable extends RouteStops
+    with TableInfo<$RouteStopsTable, RouteStop> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RouteStopsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _routeIdMeta =
+      const VerificationMeta('routeId');
+  @override
+  late final GeneratedColumn<int> routeId = GeneratedColumn<int>(
+      'route_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _routeNameMeta =
+      const VerificationMeta('routeName');
+  @override
+  late final GeneratedColumn<String> routeName = GeneratedColumn<String>(
+      'route_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dayOfWeekMeta =
+      const VerificationMeta('dayOfWeek');
+  @override
+  late final GeneratedColumn<int> dayOfWeek = GeneratedColumn<int>(
+      'day_of_week', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _sequenceMeta =
+      const VerificationMeta('sequence');
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+      'sequence', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _partnerIdMeta =
+      const VerificationMeta('partnerId');
+  @override
+  late final GeneratedColumn<int> partnerId = GeneratedColumn<int>(
+      'partner_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+      'notes', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, routeId, routeName, dayOfWeek, sequence, partnerId, notes];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'route_stops';
+  @override
+  VerificationContext validateIntegrity(Insertable<RouteStop> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('route_id')) {
+      context.handle(_routeIdMeta,
+          routeId.isAcceptableOrUnknown(data['route_id']!, _routeIdMeta));
+    } else if (isInserting) {
+      context.missing(_routeIdMeta);
+    }
+    if (data.containsKey('route_name')) {
+      context.handle(_routeNameMeta,
+          routeName.isAcceptableOrUnknown(data['route_name']!, _routeNameMeta));
+    } else if (isInserting) {
+      context.missing(_routeNameMeta);
+    }
+    if (data.containsKey('day_of_week')) {
+      context.handle(
+          _dayOfWeekMeta,
+          dayOfWeek.isAcceptableOrUnknown(
+              data['day_of_week']!, _dayOfWeekMeta));
+    } else if (isInserting) {
+      context.missing(_dayOfWeekMeta);
+    }
+    if (data.containsKey('sequence')) {
+      context.handle(_sequenceMeta,
+          sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta));
+    }
+    if (data.containsKey('partner_id')) {
+      context.handle(_partnerIdMeta,
+          partnerId.isAcceptableOrUnknown(data['partner_id']!, _partnerIdMeta));
+    } else if (isInserting) {
+      context.missing(_partnerIdMeta);
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+          _notesMeta, notes.isAcceptableOrUnknown(data['notes']!, _notesMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RouteStop map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RouteStop(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      routeId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}route_id'])!,
+      routeName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}route_name'])!,
+      dayOfWeek: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}day_of_week'])!,
+      sequence: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sequence'])!,
+      partnerId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}partner_id'])!,
+      notes: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}notes'])!,
+    );
+  }
+
+  @override
+  $RouteStopsTable createAlias(String alias) {
+    return $RouteStopsTable(attachedDatabase, alias);
+  }
+}
+
+class RouteStop extends DataClass implements Insertable<RouteStop> {
+  final int id;
+  final int routeId;
+  final String routeName;
+  final int dayOfWeek;
+  final int sequence;
+  final int partnerId;
+  final String notes;
+  const RouteStop(
+      {required this.id,
+      required this.routeId,
+      required this.routeName,
+      required this.dayOfWeek,
+      required this.sequence,
+      required this.partnerId,
+      required this.notes});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['route_id'] = Variable<int>(routeId);
+    map['route_name'] = Variable<String>(routeName);
+    map['day_of_week'] = Variable<int>(dayOfWeek);
+    map['sequence'] = Variable<int>(sequence);
+    map['partner_id'] = Variable<int>(partnerId);
+    map['notes'] = Variable<String>(notes);
+    return map;
+  }
+
+  RouteStopsCompanion toCompanion(bool nullToAbsent) {
+    return RouteStopsCompanion(
+      id: Value(id),
+      routeId: Value(routeId),
+      routeName: Value(routeName),
+      dayOfWeek: Value(dayOfWeek),
+      sequence: Value(sequence),
+      partnerId: Value(partnerId),
+      notes: Value(notes),
+    );
+  }
+
+  factory RouteStop.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RouteStop(
+      id: serializer.fromJson<int>(json['id']),
+      routeId: serializer.fromJson<int>(json['routeId']),
+      routeName: serializer.fromJson<String>(json['routeName']),
+      dayOfWeek: serializer.fromJson<int>(json['dayOfWeek']),
+      sequence: serializer.fromJson<int>(json['sequence']),
+      partnerId: serializer.fromJson<int>(json['partnerId']),
+      notes: serializer.fromJson<String>(json['notes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'routeId': serializer.toJson<int>(routeId),
+      'routeName': serializer.toJson<String>(routeName),
+      'dayOfWeek': serializer.toJson<int>(dayOfWeek),
+      'sequence': serializer.toJson<int>(sequence),
+      'partnerId': serializer.toJson<int>(partnerId),
+      'notes': serializer.toJson<String>(notes),
+    };
+  }
+
+  RouteStop copyWith(
+          {int? id,
+          int? routeId,
+          String? routeName,
+          int? dayOfWeek,
+          int? sequence,
+          int? partnerId,
+          String? notes}) =>
+      RouteStop(
+        id: id ?? this.id,
+        routeId: routeId ?? this.routeId,
+        routeName: routeName ?? this.routeName,
+        dayOfWeek: dayOfWeek ?? this.dayOfWeek,
+        sequence: sequence ?? this.sequence,
+        partnerId: partnerId ?? this.partnerId,
+        notes: notes ?? this.notes,
+      );
+  RouteStop copyWithCompanion(RouteStopsCompanion data) {
+    return RouteStop(
+      id: data.id.present ? data.id.value : this.id,
+      routeId: data.routeId.present ? data.routeId.value : this.routeId,
+      routeName: data.routeName.present ? data.routeName.value : this.routeName,
+      dayOfWeek: data.dayOfWeek.present ? data.dayOfWeek.value : this.dayOfWeek,
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      partnerId: data.partnerId.present ? data.partnerId.value : this.partnerId,
+      notes: data.notes.present ? data.notes.value : this.notes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RouteStop(')
+          ..write('id: $id, ')
+          ..write('routeId: $routeId, ')
+          ..write('routeName: $routeName, ')
+          ..write('dayOfWeek: $dayOfWeek, ')
+          ..write('sequence: $sequence, ')
+          ..write('partnerId: $partnerId, ')
+          ..write('notes: $notes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, routeId, routeName, dayOfWeek, sequence, partnerId, notes);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RouteStop &&
+          other.id == this.id &&
+          other.routeId == this.routeId &&
+          other.routeName == this.routeName &&
+          other.dayOfWeek == this.dayOfWeek &&
+          other.sequence == this.sequence &&
+          other.partnerId == this.partnerId &&
+          other.notes == this.notes);
+}
+
+class RouteStopsCompanion extends UpdateCompanion<RouteStop> {
+  final Value<int> id;
+  final Value<int> routeId;
+  final Value<String> routeName;
+  final Value<int> dayOfWeek;
+  final Value<int> sequence;
+  final Value<int> partnerId;
+  final Value<String> notes;
+  const RouteStopsCompanion({
+    this.id = const Value.absent(),
+    this.routeId = const Value.absent(),
+    this.routeName = const Value.absent(),
+    this.dayOfWeek = const Value.absent(),
+    this.sequence = const Value.absent(),
+    this.partnerId = const Value.absent(),
+    this.notes = const Value.absent(),
+  });
+  RouteStopsCompanion.insert({
+    this.id = const Value.absent(),
+    required int routeId,
+    required String routeName,
+    required int dayOfWeek,
+    this.sequence = const Value.absent(),
+    required int partnerId,
+    this.notes = const Value.absent(),
+  })  : routeId = Value(routeId),
+        routeName = Value(routeName),
+        dayOfWeek = Value(dayOfWeek),
+        partnerId = Value(partnerId);
+  static Insertable<RouteStop> custom({
+    Expression<int>? id,
+    Expression<int>? routeId,
+    Expression<String>? routeName,
+    Expression<int>? dayOfWeek,
+    Expression<int>? sequence,
+    Expression<int>? partnerId,
+    Expression<String>? notes,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (routeId != null) 'route_id': routeId,
+      if (routeName != null) 'route_name': routeName,
+      if (dayOfWeek != null) 'day_of_week': dayOfWeek,
+      if (sequence != null) 'sequence': sequence,
+      if (partnerId != null) 'partner_id': partnerId,
+      if (notes != null) 'notes': notes,
+    });
+  }
+
+  RouteStopsCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? routeId,
+      Value<String>? routeName,
+      Value<int>? dayOfWeek,
+      Value<int>? sequence,
+      Value<int>? partnerId,
+      Value<String>? notes}) {
+    return RouteStopsCompanion(
+      id: id ?? this.id,
+      routeId: routeId ?? this.routeId,
+      routeName: routeName ?? this.routeName,
+      dayOfWeek: dayOfWeek ?? this.dayOfWeek,
+      sequence: sequence ?? this.sequence,
+      partnerId: partnerId ?? this.partnerId,
+      notes: notes ?? this.notes,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (routeId.present) {
+      map['route_id'] = Variable<int>(routeId.value);
+    }
+    if (routeName.present) {
+      map['route_name'] = Variable<String>(routeName.value);
+    }
+    if (dayOfWeek.present) {
+      map['day_of_week'] = Variable<int>(dayOfWeek.value);
+    }
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (partnerId.present) {
+      map['partner_id'] = Variable<int>(partnerId.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RouteStopsCompanion(')
+          ..write('id: $id, ')
+          ..write('routeId: $routeId, ')
+          ..write('routeName: $routeName, ')
+          ..write('dayOfWeek: $dayOfWeek, ')
+          ..write('sequence: $sequence, ')
+          ..write('partnerId: $partnerId, ')
+          ..write('notes: $notes')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $OutboxQueueTable extends OutboxQueue
     with TableInfo<$OutboxQueueTable, OutboxQueueData> {
   @override
@@ -3690,6 +4059,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $InvoicesTable invoices = $InvoicesTable(this);
   late final $VisitConceptsTable visitConcepts = $VisitConceptsTable(this);
   late final $PaymentMethodsTable paymentMethods = $PaymentMethodsTable(this);
+  late final $RouteStopsTable routeStops = $RouteStopsTable(this);
   late final $OutboxQueueTable outboxQueue = $OutboxQueueTable(this);
   late final $SyncMetadataTable syncMetadata = $SyncMetadataTable(this);
   @override
@@ -3703,6 +4073,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         invoices,
         visitConcepts,
         paymentMethods,
+        routeStops,
         outboxQueue,
         syncMetadata
       ];
@@ -5082,6 +5453,195 @@ typedef $$PaymentMethodsTableProcessedTableManager = ProcessedTableManager<
     ),
     PaymentMethod,
     PrefetchHooks Function()>;
+typedef $$RouteStopsTableCreateCompanionBuilder = RouteStopsCompanion Function({
+  Value<int> id,
+  required int routeId,
+  required String routeName,
+  required int dayOfWeek,
+  Value<int> sequence,
+  required int partnerId,
+  Value<String> notes,
+});
+typedef $$RouteStopsTableUpdateCompanionBuilder = RouteStopsCompanion Function({
+  Value<int> id,
+  Value<int> routeId,
+  Value<String> routeName,
+  Value<int> dayOfWeek,
+  Value<int> sequence,
+  Value<int> partnerId,
+  Value<String> notes,
+});
+
+class $$RouteStopsTableFilterComposer
+    extends Composer<_$AppDatabase, $RouteStopsTable> {
+  $$RouteStopsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get routeId => $composableBuilder(
+      column: $table.routeId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get routeName => $composableBuilder(
+      column: $table.routeName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get dayOfWeek => $composableBuilder(
+      column: $table.dayOfWeek, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get partnerId => $composableBuilder(
+      column: $table.partnerId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnFilters(column));
+}
+
+class $$RouteStopsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RouteStopsTable> {
+  $$RouteStopsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get routeId => $composableBuilder(
+      column: $table.routeId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get routeName => $composableBuilder(
+      column: $table.routeName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dayOfWeek => $composableBuilder(
+      column: $table.dayOfWeek, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get partnerId => $composableBuilder(
+      column: $table.partnerId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnOrderings(column));
+}
+
+class $$RouteStopsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RouteStopsTable> {
+  $$RouteStopsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get routeId =>
+      $composableBuilder(column: $table.routeId, builder: (column) => column);
+
+  GeneratedColumn<String> get routeName =>
+      $composableBuilder(column: $table.routeName, builder: (column) => column);
+
+  GeneratedColumn<int> get dayOfWeek =>
+      $composableBuilder(column: $table.dayOfWeek, builder: (column) => column);
+
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<int> get partnerId =>
+      $composableBuilder(column: $table.partnerId, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+}
+
+class $$RouteStopsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $RouteStopsTable,
+    RouteStop,
+    $$RouteStopsTableFilterComposer,
+    $$RouteStopsTableOrderingComposer,
+    $$RouteStopsTableAnnotationComposer,
+    $$RouteStopsTableCreateCompanionBuilder,
+    $$RouteStopsTableUpdateCompanionBuilder,
+    (RouteStop, BaseReferences<_$AppDatabase, $RouteStopsTable, RouteStop>),
+    RouteStop,
+    PrefetchHooks Function()> {
+  $$RouteStopsTableTableManager(_$AppDatabase db, $RouteStopsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RouteStopsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RouteStopsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RouteStopsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> routeId = const Value.absent(),
+            Value<String> routeName = const Value.absent(),
+            Value<int> dayOfWeek = const Value.absent(),
+            Value<int> sequence = const Value.absent(),
+            Value<int> partnerId = const Value.absent(),
+            Value<String> notes = const Value.absent(),
+          }) =>
+              RouteStopsCompanion(
+            id: id,
+            routeId: routeId,
+            routeName: routeName,
+            dayOfWeek: dayOfWeek,
+            sequence: sequence,
+            partnerId: partnerId,
+            notes: notes,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int routeId,
+            required String routeName,
+            required int dayOfWeek,
+            Value<int> sequence = const Value.absent(),
+            required int partnerId,
+            Value<String> notes = const Value.absent(),
+          }) =>
+              RouteStopsCompanion.insert(
+            id: id,
+            routeId: routeId,
+            routeName: routeName,
+            dayOfWeek: dayOfWeek,
+            sequence: sequence,
+            partnerId: partnerId,
+            notes: notes,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$RouteStopsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $RouteStopsTable,
+    RouteStop,
+    $$RouteStopsTableFilterComposer,
+    $$RouteStopsTableOrderingComposer,
+    $$RouteStopsTableAnnotationComposer,
+    $$RouteStopsTableCreateCompanionBuilder,
+    $$RouteStopsTableUpdateCompanionBuilder,
+    (RouteStop, BaseReferences<_$AppDatabase, $RouteStopsTable, RouteStop>),
+    RouteStop,
+    PrefetchHooks Function()>;
 typedef $$OutboxQueueTableCreateCompanionBuilder = OutboxQueueCompanion
     Function({
   Value<int> id,
@@ -5516,6 +6076,8 @@ class $AppDatabaseManager {
       $$VisitConceptsTableTableManager(_db, _db.visitConcepts);
   $$PaymentMethodsTableTableManager get paymentMethods =>
       $$PaymentMethodsTableTableManager(_db, _db.paymentMethods);
+  $$RouteStopsTableTableManager get routeStops =>
+      $$RouteStopsTableTableManager(_db, _db.routeStops);
   $$OutboxQueueTableTableManager get outboxQueue =>
       $$OutboxQueueTableTableManager(_db, _db.outboxQueue);
   $$SyncMetadataTableTableManager get syncMetadata =>

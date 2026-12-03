@@ -127,6 +127,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
           const SizedBox(height: 10),
 
+          if (modules?.routes == true)
+            _ModuleCard(
+              icon: Icons.route_rounded,
+              color: Colors.indigo.shade600,
+              title: 'Mi Ruta de Hoy',
+              subtitle: 'Clientes programados, avance diario y cómo llegar',
+              onTap: () => context.push('/routes'),
+            ),
+
           if (modules?.customers == true)
             _ModuleCard(
               icon: Icons.people_alt_rounded,

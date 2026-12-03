@@ -7,6 +7,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../catalog/domain/pricelist_helper.dart';
 import '../../catalog/presentation/catalog_screen.dart';
+import '../../receipts/receipt_service.dart';
 
 class _CartLine {
   final Product product;
@@ -214,17 +215,70 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pedido guardado correctamente.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        context.pop(<String, dynamic>{
-          'client_uuid': uuid,
-          'summary': summary,
-          'total': _grandTotal,
-        });
+        final allowReceipts = session.license?.modules.whatsappReceipts == true;
+        if (allowReceipts) {
+          final receiptLines = _lines
+              .map((l) => ReceiptLineItem(
+                    name: l.product.name,
+                    quantity: l.quantity,
+                    unitPrice: l.unitPrice,
+                    total: l.total,
+                  ))
+              .toList();
+          final waText = StringBuffer()
+            ..writeln('*${session.license?.companyName ?? 'SOS Comercial'}*')
+            ..writeln('Comprobante de Pedido #${uuid.substring(0, 8).toUpperCase()}')
+            ..writeln('Cliente: ${widget.customer.name}')
+            ..writeln('---');
+          for (final l in receiptLines) {
+            waText.writeln('• ${l.name} x${fmt.format(l.quantity)}: $symbol${fmt.format(l.total)}');
+          }
+          waText
+            ..writeln('---')
+            ..writeln('*TOTAL: $symbol${fmt.format(_grandTotal)}*');
+          if (_noteCtrl.text.trim().isNotEmpty) {
+            waText.writeln('Nota: ${_noteCtrl.text.trim()}');
+          }
+
+          await ReceiptService.showShareDialog(
+            context: context,
+            title: 'Pedido Guardado',
+            subtitle: '¿Deseas enviar el comprobante al cliente por WhatsApp o compartir el PDF?',
+            onWhatsApp: () => ReceiptService.openWhatsApp(
+              phone: widget.customer.mobile.isNotEmpty
+                  ? widget.customer.mobile
+                  : widget.customer.phone,
+              message: waText.toString(),
+            ),
+            onSharePdf: () => ReceiptService.shareOrderPdf(
+              companyName: session.license?.companyName ?? 'SOS Comercial',
+              advisorName: session.user?.name ?? 'Asesor',
+              customer: widget.customer,
+              referenceCode: uuid,
+              lines: receiptLines,
+              subtotal: _subtotal,
+              taxes: _taxes,
+              total: _grandTotal,
+              currencySymbol: symbol,
+              note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Pedido guardado correctamente.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+
+        if (mounted) {
+          context.pop(<String, dynamic>{
+            'client_uuid': uuid,
+            'summary': summary,
+            'total': _grandTotal,
+          });
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);

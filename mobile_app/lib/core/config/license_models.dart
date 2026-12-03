@@ -31,8 +31,10 @@ class ModuleFlags {
   final bool createCustomers;
   final bool visitsGps;
   final bool visitPhotos;
+  final bool routes;
   final bool orders;
   final bool paymentsPortfolio;
+  final bool whatsappReceipts;
 
   const ModuleFlags({
     this.catalog = true,
@@ -41,8 +43,10 @@ class ModuleFlags {
     this.createCustomers = false,
     this.visitsGps = true,
     this.visitPhotos = false,
+    this.routes = true,
     this.orders = true,
     this.paymentsPortfolio = false,
+    this.whatsappReceipts = true,
   });
 
   factory ModuleFlags.fromJson(Map<String, dynamic>? json) {
@@ -54,8 +58,11 @@ class ModuleFlags {
       createCustomers: map['create_customers'] == true,
       visitsGps: map['visits_gps'] == true,
       visitPhotos: map['visit_photos'] == true,
+      routes: map.containsKey('routes') ? map['routes'] == true : true,
       orders: map['orders'] == true,
       paymentsPortfolio: map['payments_portfolio'] == true,
+      whatsappReceipts:
+          map.containsKey('whatsapp_receipts') ? map['whatsapp_receipts'] == true : true,
     );
   }
 
@@ -66,8 +73,10 @@ class ModuleFlags {
         'create_customers': createCustomers,
         'visits_gps': visitsGps,
         'visit_photos': visitPhotos,
+        'routes': routes,
         'orders': orders,
         'payments_portfolio': paymentsPortfolio,
+        'whatsapp_receipts': whatsappReceipts,
       };
 }
 

@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../receipts/receipt_service.dart';
 
 final customerInvoicesProvider = StreamProvider.family<List<Invoice>, int>((ref, partnerId) {
   final db = ref.watch(appDatabaseProvider);
@@ -101,17 +102,62 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Recaudo registrado correctamente.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        context.pop(<String, dynamic>{
-          'client_uuid': uuid,
-          'summary': summary,
-          'amount': amount,
-        });
+        final allowReceipts = session.license?.modules.whatsappReceipts == true;
+        if (allowReceipts) {
+          final methods = ref.read(paymentMethodsProvider).valueOrNull ?? const <PaymentMethod>[];
+          final methodName = methods
+                  .where((m) => m.id == _selectedJournalId)
+                  .map((m) => m.name)
+                  .firstOrNull ??
+              'Efectivo / Transferencia';
+          final payRef = _refCtrl.text.trim().isEmpty
+              ? 'Recaudo SOS Comercial'
+              : _refCtrl.text.trim();
+          final waText = '*${session.license?.companyName ?? 'SOS Comercial'}*\n'
+              'Recibo Provisional de Recaudo #${uuid.substring(0, 8).toUpperCase()}\n'
+              'Cliente: ${widget.customer.name}\n'
+              'Monto recibido: *$symbol${fmt.format(amount)}*\n'
+              'Medio: $methodName\n'
+              'Ref: $payRef\n'
+              'Asesor: ${session.user?.name ?? ''}';
+
+          await ReceiptService.showShareDialog(
+            context: context,
+            title: 'Recaudo Registrado',
+            subtitle: '¿Deseas enviar el recibo provisional al cliente por WhatsApp o compartir el PDF?',
+            onWhatsApp: () => ReceiptService.openWhatsApp(
+              phone: widget.customer.mobile.isNotEmpty
+                  ? widget.customer.mobile
+                  : widget.customer.phone,
+              message: waText,
+            ),
+            onSharePdf: () => ReceiptService.sharePaymentPdf(
+              companyName: session.license?.companyName ?? 'SOS Comercial',
+              advisorName: session.user?.name ?? 'Asesor',
+              customer: widget.customer,
+              referenceCode: uuid,
+              amount: amount,
+              methodName: methodName,
+              paymentRef: payRef,
+              currencySymbol: symbol,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Recaudo registrado correctamente.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+
+        if (mounted) {
+          context.pop(<String, dynamic>{
+            'client_uuid': uuid,
+            'summary': summary,
+            'amount': amount,
+          });
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);

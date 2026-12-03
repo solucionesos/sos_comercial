@@ -4,3 +4,7 @@ access_sos_visit_concept_manager,sos.visit.concept.manager,model_sos_visit_conce
 access_sos_visit_report_user,sos.visit.report.user,model_sos_visit_report,base.group_user,1,1,1,0
 access_sos_visit_report_manager,sos.visit.report.manager,model_sos_visit_report,sales_team.group_sale_manager,1,1,1,1
 access_sos_comercial_token_manager,sos.comercial.token.manager,model_sos_comercial_token,base.group_system,1,1,1,1
+access_sos_visit_route_user,sos.visit.route.user,model_sos_visit_route,base.group_user,1,0,0,0
+access_sos_visit_route_manager,sos.visit.route.manager,model_sos_visit_route,sales_team.group_sale_manager,1,1,1,1
+access_sos_visit_route_line_user,sos.visit.route.line.user,model_sos_visit_route_line,base.group_user,1,0,0,0
+access_sos_visit_route_line_manager,sos.visit.route.line.manager,model_sos_visit_route_line,sales_team.group_sale_manager,1,1,1,1
