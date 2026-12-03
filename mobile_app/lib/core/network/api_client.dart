@@ -26,6 +26,7 @@ class ApiResponse {
 
 class ApiClient {
   final Dio _dio;
+  final Map<String, String> _dbSessionCookies = {};
 
   ApiClient({Dio? dio})
       : _dio = dio ??
@@ -40,6 +41,41 @@ class ApiClient {
                 validateStatus: (status) => status != null && status < 600,
               ),
             );
+
+  /// En servidores Odoo multi-BD sin dbfilter, obtiene una cookie session_id
+  /// vinculada a la base de datos antes de invocar /api/v2/sos-comercial/*.
+  Future<String?> _ensureDbSessionCookie(String cleanBase, String database) async {
+    final key = '$cleanBase|$database';
+    if (_dbSessionCookies.containsKey(key)) {
+      return _dbSessionCookies[key];
+    }
+    try {
+      final resp = await _dio.get(
+        '$cleanBase/web/login',
+        queryParameters: {'db': database},
+        options: Options(
+          responseType: ResponseType.plain,
+          followRedirects: false,
+          validateStatus: (s) => s != null && s < 500,
+        ),
+      );
+      final setCookies = resp.headers.map['set-cookie'];
+      if (setCookies != null) {
+        for (final raw in setCookies) {
+          if (raw.contains('session_id=')) {
+            final value = raw.split('session_id=')[1].split(';')[0].trim();
+            if (value.isNotEmpty) {
+              _dbSessionCookies[key] = value;
+              return value;
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // Si el servidor ya usa dbfilter o falla este paso, continuamos normalmente
+    }
+    return null;
+  }
 
   /// Paso 1: Consulta licencia, módulos contratados, branding y URL Odoo en sos_cloud_panel.
   Future<LicenseProfile> bootstrapLicense({
@@ -72,6 +108,7 @@ class ApiClient {
     String deviceName = 'Android',
   }) async {
     final cleanBase = odooBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final sessionCookie = await _ensureDbSessionCookie(cleanBase, database);
     final resp = await _safeRequest(
       () => _dio.post(
         '$cleanBase/api/v2/sos-comercial/auth/login',
@@ -82,6 +119,11 @@ class ApiClient {
           'device_id': deviceId,
           'device_name': deviceName,
         },
+        options: Options(
+          headers: {
+            if (sessionCookie != null) 'Cookie': 'session_id=$sessionCookie',
+          },
+        ),
       ),
     );
     final map = Map<String, dynamic>.from(resp.data as Map);
@@ -98,8 +140,9 @@ class ApiClient {
     required String accessToken,
     required String path,
     Map<String, dynamic>? queryParameters,
-  }) {
+  }) async {
     final cleanBase = odooBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final sessionCookie = await _ensureDbSessionCookie(cleanBase, database);
     final params = <String, dynamic>{
       'db': database,
       if (queryParameters != null) ...queryParameters,
@@ -112,6 +155,7 @@ class ApiClient {
           headers: {
             'Authorization': 'Bearer $accessToken',
             'X-Odoo-Database': database,
+            if (sessionCookie != null) 'Cookie': 'session_id=$sessionCookie',
           },
         ),
       ),
@@ -124,8 +168,9 @@ class ApiClient {
     required String accessToken,
     required String path,
     required Map<String, dynamic> data,
-  }) {
+  }) async {
     final cleanBase = odooBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final sessionCookie = await _ensureDbSessionCookie(cleanBase, database);
     return _safeRequest(
       () => _dio.post(
         '$cleanBase$path',
@@ -135,6 +180,7 @@ class ApiClient {
           headers: {
             'Authorization': 'Bearer $accessToken',
             'X-Odoo-Database': database,
+            if (sessionCookie != null) 'Cookie': 'session_id=$sessionCookie',
           },
         ),
       ),
