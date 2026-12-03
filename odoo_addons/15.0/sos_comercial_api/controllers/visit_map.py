@@ -45,6 +45,7 @@ class SosComercialVisitMapController(http.Controller):
         selected_user_ids = [int(uid) for uid in raw_user_ids if uid and uid.isdigit()]
         partner_id = kw.get('partner_id')
         concept_id = kw.get('concept_id')
+        geofence_filter = kw.get('geofence_filter', 'all')
         date_filter = kw.get('date_filter', 'today')
         start_date_str = kw.get('start_date') or ''
         end_date_str = kw.get('end_date') or ''
@@ -57,6 +58,9 @@ class SosComercialVisitMapController(http.Controller):
 
         if concept_id and concept_id != 'all' and concept_id.isdigit():
             domain.append(('concept_id', '=', int(concept_id)))
+
+        if geofence_filter in ('on_site', 'nearby', 'out_of_range', 'unlocated'):
+            domain.append(('geofence_status', '=', geofence_filter))
 
         tz_name = request.env.user.tz or 'America/Bogota'
         try:
@@ -150,6 +154,11 @@ class SosComercialVisitMapController(http.Controller):
                 'duration_min': duration_min,
                 'latitude': float(v.latitude),
                 'longitude': float(v.longitude),
+                'partner_lat': float(v.partner_id.sos_latitude or 0.0),
+                'partner_lon': float(v.partner_id.sos_longitude or 0.0),
+                'partner_geo_status': v.partner_id.sos_geo_status or 'none',
+                'distance_meters': float(v.distance_meters or 0.0),
+                'geofence_status': v.geofence_status or 'unlocated',
                 'description': v.description or '',
                 'order_id': v.order_id.id if v.order_id else None,
                 'order_name': v.order_id.name if v.order_id else None,
@@ -171,6 +180,7 @@ class SosComercialVisitMapController(http.Controller):
             'selected_user_ids': selected_user_ids,
             'selected_partner_id': int(partner_id) if (partner_id and partner_id != 'all' and partner_id.isdigit()) else 'all',
             'selected_concept_id': int(concept_id) if (concept_id and concept_id != 'all' and concept_id.isdigit()) else 'all',
+            'geofence_filter': geofence_filter,
             'date_filter': date_filter,
             'start_date': start_date_str,
             'end_date': end_date_str,

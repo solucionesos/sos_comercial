@@ -213,6 +213,17 @@
                 </div>
 
                 <div class="sos-field">
+                    <label>Presencia GPS</label>
+                    <select name="geofence_filter">
+                        <option value="all" t-att-selected="'selected' if geofence_filter == 'all' else None">Todas</option>
+                        <option value="on_site" t-att-selected="'selected' if geofence_filter == 'on_site' else None">🟢 En Sitio</option>
+                        <option value="nearby" t-att-selected="'selected' if geofence_filter == 'nearby' else None">🟡 Cercana</option>
+                        <option value="out_of_range" t-att-selected="'selected' if geofence_filter == 'out_of_range' else None">🔴 Fuera de Rango</option>
+                        <option value="unlocated" t-att-selected="'selected' if geofence_filter == 'unlocated' else None">⚪ Sin GPS Cliente</option>
+                    </select>
+                </div>
+
+                <div class="sos-field">
                     <label>Período</label>
                     <select name="date_filter" id="dateFilter" onchange="toggleCustomDates()">
                         <option value="today" t-att-selected="'selected' if date_filter == 'today' else None">Hoy</option>
@@ -392,9 +403,53 @@
                 }
 
                 var markersById = {};
+                var visitsById = {};
                 var allMarkers = [];
                 var routesLayer = L.layerGroup();
+                var compareLayer = L.layerGroup().addTo(map);
                 var advisorMap = {};
+
+                function formatDistance(meters) {
+                    if (meters >= 1000) return (meters / 1000).toFixed(2) + ' km';
+                    return Math.round(meters) + ' m';
+                }
+
+                function geofenceBadgeHtml(v) {
+                    var st = v.geofence_status || 'unlocated';
+                    var distTxt = formatDistance(v.distance_meters || 0);
+                    if (st === 'on_site') {
+                        return '<span style="background:#d1fae5;color:#065f46;padding:1px 6px;border-radius:99px;font-size:10.5px;font-weight:700;">🟢 En sitio (' + distTxt + ')</span>';
+                    }
+                    if (st === 'nearby') {
+                        return '<span style="background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:99px;font-size:10.5px;font-weight:700;">🟡 Cercana (' + distTxt + ')</span>';
+                    }
+                    if (st === 'out_of_range') {
+                        return '<span style="background:#fee2e2;color:#991b1b;padding:1px 6px;border-radius:99px;font-size:10.5px;font-weight:700;">🔴 Fuera de rango (' + distTxt + ')</span>';
+                    }
+                    return '<span style="background:#f3f4f6;color:#6b7280;padding:1px 6px;border-radius:99px;font-size:10.5px;font-weight:600;">⚪ Cliente sin GPS</span>';
+                }
+
+                function drawClientComparison(v) {
+                    compareLayer.clearLayers();
+                    if (!v || (!v.partner_lat && !v.partner_lon)) return;
+                    var lineColor = v.geofence_status === 'out_of_range' ? '#DC2626'
+                        : (v.geofence_status === 'nearby' ? '#D97706' : '#059669');
+                    L.polyline([[v.latitude, v.longitude], [v.partner_lat, v.partner_lon]], {
+                        color: lineColor,
+                        weight: 3,
+                        dashArray: '6, 6',
+                        opacity: 0.9
+                    }).addTo(compareLayer);
+                    var houseIcon = L.divIcon({
+                        className: '',
+                        html: '<div style="width:26px;height:26px;border-radius:50%;background:#111827;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,0.35);">🏠</div>',
+                        iconSize: [26, 26],
+                        iconAnchor: [13, 13]
+                    });
+                    L.marker([v.partner_lat, v.partner_lon], { icon: houseIcon })
+                        .bindTooltip('Ubicación oficial cliente (' + escapeHtml(v.partner_name) + ') · ' + formatDistance(v.distance_meters || 0), { sticky: true })
+                        .addTo(compareLayer);
+                }
                 var dayColorMap = {};
                 var dayIndex = 0;
                 var routeGroups = {};
@@ -433,6 +488,7 @@
                         + '</div>'
                         + '<b>Cliente:</b> ' + escapeHtml(v.partner_name) + '<br/>'
                         + '<b>Concepto:</b> ' + getIconEmoji(v.icon_kind) + ' ' + escapeHtml(v.concept_name) + '<br/>'
+                        + '<b>Presencia:</b> ' + geofenceBadgeHtml(v) + '<br/>'
                         + '<b>Hora local:</b> ' + escapeHtml(v.checkin_time)
                         + (v.duration_min !== null ? ' (' + v.duration_min + ' min)' : '') + '<br/>';
                     if (v.description) {
@@ -452,7 +508,9 @@
                     var marker = L.marker([v.latitude, v.longitude], {
                         icon: buildCustomPin(v.user_color, v.icon_kind, v._stopNum)
                     }).addTo(map).bindPopup(html, { maxWidth: 300 });
+                    marker.on('click', function () { drawClientComparison(v); });
                     markersById[v.id] = marker;
+                    visitsById[v.id] = v;
                     allMarkers.push(marker);
                 });
 
@@ -537,6 +595,7 @@
                             + '<span>' + getIconEmoji(v.icon_kind) + ' ' + escapeHtml(v.concept_name) + '</span>'
                             + '<span>' + escapeHtml(v.visit_day) + '</span>'
                             + '</div>'
+                            + '<div style="margin-top:4px;">' + geofenceBadgeHtml(v) + '</div>'
                             + (v.description ? '<div class="vc-desc">' + escapeHtml(v.description) + '</div>' : '')
                             + '</div>';
                     }).join('');
@@ -545,6 +604,8 @@
                 function focusVisit(visitId) {
                     var marker = markersById[visitId];
                     if (!marker) return;
+                    var v = visitsById[visitId];
+                    drawClientComparison(v);
                     document.querySelectorAll('.visit-card.active').forEach(function (el) { el.classList.remove('active'); });
                     var card = document.getElementById('vc-' + visitId);
                     if (card) card.classList.add('active');

@@ -13,6 +13,11 @@
                             <field name="sos_filter_customers_by_user"/>
                             <field name="sos_token_ttl_days"/>
                         </group>
+                        <group string="Control de Presencia GPS">
+                            <field name="sos_geofence_ok_meters"/>
+                            <field name="sos_geofence_warn_meters"/>
+                            <field name="sos_google_maps_api_key" password="True"/>
+                        </group>
                     </group>
                 </page>
             </xpath>
@@ -30,5 +35,42 @@
                 </group>
             </xpath>
         </field>
+    </record>
+
+    <record id="view_partner_form_sos_comercial" model="ir.ui.view">
+        <field name="name">res.partner.form.sos.comercial</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Ubicación GPS (SOS)" name="sos_gps_location">
+                    <group>
+                        <group string="Coordenadas Oficiales del Cliente">
+                            <field name="sos_geo_status" widget="badge"
+                                   decoration-success="sos_geo_status == 'verified'"
+                                   decoration-info="sos_geo_status == 'estimated'"
+                                   decoration-muted="sos_geo_status == 'none'"/>
+                            <field name="sos_latitude"/>
+                            <field name="sos_longitude"/>
+                        </group>
+                        <group string="Acciones">
+                            <button name="action_sos_geocode_address"
+                                    type="object"
+                                    string="Geocodificar Dirección"
+                                    class="btn-primary"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_server_sos_geocode_partners" model="ir.actions.server">
+        <field name="name">SOS Comercial: Geocodificar Direcciones</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="binding_model_id" ref="base.model_res_partner"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="state">code</field>
+        <field name="code">records.action_sos_geocode_address()</field>
     </record>
 </odoo>
