@@ -87,6 +87,7 @@ class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
     sos_client_uuid = fields.Char(string='UUID Móvil SOS', copy=False, index=True)
+    sos_signature_image = fields.Binary(string='Firma Digital del Cliente (SOS)', attachment=True)
 
     _sql_constraints = [
         ('sos_order_uuid_unique', 'UNIQUE(sos_client_uuid)', 'Ya existe un pedido creado con este UUID móvil.'),
@@ -98,6 +99,7 @@ class AccountPayment(models.Model):
 
     sos_client_uuid = fields.Char(string='UUID Móvil SOS', copy=False, index=True)
     sos_evidence_image = fields.Binary(string='Soporte Fotográfico (SOS)', attachment=True)
+    sos_signature_image = fields.Binary(string='Firma Digital del Cliente (SOS)', attachment=True)
 
     _sql_constraints = [
         ('sos_payment_uuid_unique', 'UNIQUE(sos_client_uuid)', 'Ya existe un recaudo creado con este UUID móvil.'),

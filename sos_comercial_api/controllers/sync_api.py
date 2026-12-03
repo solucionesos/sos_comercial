@@ -445,3 +445,75 @@ class SosComercialSyncController(http.Controller):
             data=items,
             meta={'total': len(items), 'server_time': to_iso_utc(fields.Datetime.now())},
         )
+
+    @http.route(
+        '/api/v2/sos-comercial/dashboard/kpis',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_dashboard_kpis(self, **kw):
+        from datetime import datetime
+        import pytz
+
+        user = request.sos_user
+        env = request.sos_env
+        tz_name = user.tz or 'America/Bogota'
+        try:
+            local_tz = pytz.timezone(tz_name)
+        except Exception:
+            local_tz = pytz.timezone('America/Bogota')
+
+        now_local = datetime.now(local_tz)
+        month_start_utc = now_local.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(pytz.UTC).replace(tzinfo=None)
+        today_start_utc = now_local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(pytz.UTC).replace(tzinfo=None)
+
+        month_start_str = fields.Datetime.to_string(month_start_utc)
+        today_start_str = fields.Datetime.to_string(today_start_utc)
+
+        # Pedidos del asesor en el mes (excluye cancelados)
+        orders = env['sale.order'].sudo().search([
+            ('user_id', '=', user.id),
+            ('state', '!=', 'cancel'),
+            ('date_order', '>=', month_start_str),
+        ])
+        sales_month = round(sum(float(o.amount_total or 0.0) for o in orders), 2)
+
+        # Recaudos registrados por el asesor en el mes (excluye cancelados)
+        payments = env['account.payment'].sudo().search([
+            ('payment_type', '=', 'inbound'),
+            ('state', '!=', 'cancel'),
+            ('create_uid', '=', user.id),
+            ('create_date', '>=', month_start_str),
+        ])
+        collections_month = round(sum(float(p.amount or 0.0) for p in payments), 2)
+
+        # Visitas del asesor en el mes y hoy
+        visits_month = env['sos.visit.report'].sudo().search([
+            ('user_id', '=', user.id),
+            ('checkin_time', '>=', month_start_str),
+        ])
+        visits_today_count = env['sos.visit.report'].sudo().search_count([
+            ('user_id', '=', user.id),
+            ('checkin_time', '>=', today_start_str),
+        ])
+        effective_visits = sum(1 for v in visits_month if v.action_type in ('order', 'payment'))
+        visits_month_count = len(visits_month)
+        effectiveness_pct = round((effective_visits / visits_month_count) * 100.0, 1) if visits_month_count else 0.0
+
+        return json_ok(
+            data={
+                'sales_month': sales_month,
+                'sales_target': round(float(user.sos_monthly_sales_target or 0.0), 2),
+                'orders_month_count': len(orders),
+                'collections_month': collections_month,
+                'collections_target': round(float(user.sos_monthly_collection_target or 0.0), 2),
+                'payments_month_count': len(payments),
+                'visits_today': visits_today_count,
+                'visits_month': visits_month_count,
+                'effectiveness_pct': effectiveness_pct,
+            },
+            meta={'server_time': to_iso_utc(fields.Datetime.now()), 'tz': tz_name},
+        )

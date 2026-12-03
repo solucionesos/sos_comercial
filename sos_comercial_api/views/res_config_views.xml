@@ -32,6 +32,8 @@
             <xpath expr="//page[@name='preferences']//group" position="inside">
                 <group string="SOS Comercial">
                     <field name="sos_map_color" widget="color"/>
+                    <field name="sos_monthly_sales_target"/>
+                    <field name="sos_monthly_collection_target"/>
                 </group>
             </xpath>
         </field>

@@ -95,6 +95,9 @@
                         <page string="Evidencia Fotográfica">
                             <field name="evidence_image" widget="image"/>
                         </page>
+                        <page string="Firma Digital">
+                            <field name="signature_image" widget="image"/>
+                        </page>
                     </notebook>
                 </sheet>
             </form>

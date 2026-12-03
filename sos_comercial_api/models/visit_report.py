@@ -53,6 +53,7 @@ class SosVisitReport(models.Model):
     payment_id = fields.Many2one('account.payment', string='Recaudo Relacionado', ondelete='set null')
     description = fields.Text(string='Notas / Descripción')
     evidence_image = fields.Binary(string='Evidencia Fotográfica', attachment=True)
+    signature_image = fields.Binary(string='Firma Digital del Cliente', attachment=True)
 
     _sql_constraints = [
         ('client_uuid_unique', 'UNIQUE(client_uuid)', 'Ya existe una visita registrada con este UUID móvil.'),
