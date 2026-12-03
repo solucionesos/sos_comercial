@@ -1,8 +1,38 @@
 import json
+import re
 from datetime import datetime, timedelta
 
-from odoo import http
+import pytz
+
+from odoo import fields, http
 from odoo.http import request
+
+HEX_RE = re.compile(r'^#[0-9A-Fa-f]{6}$')
+FALLBACK_USER_COLORS = [
+    '#E17726', '#2563EB', '#059669', '#7C3AED',
+    '#DB2777', '#0891B2', '#CA8A04', '#DC2626',
+]
+
+
+def _resolve_user_color(user):
+    raw = (getattr(user, 'sos_map_color', None) or '').strip()
+    if HEX_RE.match(raw):
+        return raw.upper()
+    return FALLBACK_USER_COLORS[user.id % len(FALLBACK_USER_COLORS)]
+
+
+def _resolve_icon_kind(visit):
+    action = visit.action_type or 'note'
+    if action == 'order':
+        return 'order'
+    if action == 'payment':
+        return 'payment'
+    cname = (visit.concept_id.name or '').lower()
+    if 'muestra' in cname or 'pop' in cname:
+        return 'sample'
+    if 'no exitosa' in cname or 'fallid' in cname or 'cerrad' in cname or 'no venta' in cname:
+        return 'failed'
+    return 'note'
 
 
 class SosComercialVisitMapController(http.Controller):
@@ -14,67 +44,71 @@ class SosComercialVisitMapController(http.Controller):
         user_id = kw.get('user_id')
         partner_id = kw.get('partner_id')
         concept_id = kw.get('concept_id')
-        date_filter = kw.get('date_filter', 'month')
+        date_filter = kw.get('date_filter', 'today')
         start_date_str = kw.get('start_date') or ''
         end_date_str = kw.get('end_date') or ''
 
-        if user_id and user_id != 'all':
-            try:
-                domain.append(('user_id', '=', int(user_id)))
-            except ValueError:
-                pass
+        if user_id and user_id != 'all' and user_id.isdigit():
+            domain.append(('user_id', '=', int(user_id)))
 
-        if partner_id and partner_id != 'all':
-            try:
-                domain.append(('partner_id', '=', int(partner_id)))
-            except ValueError:
-                pass
+        if partner_id and partner_id != 'all' and partner_id.isdigit():
+            domain.append(('partner_id', '=', int(partner_id)))
 
-        if concept_id and concept_id != 'all':
-            try:
-                domain.append(('concept_id', '=', int(concept_id)))
-            except ValueError:
-                pass
+        if concept_id and concept_id != 'all' and concept_id.isdigit():
+            domain.append(('concept_id', '=', int(concept_id)))
 
-        now = datetime.now()
-        start_date = None
-        end_date = None
+        tz_name = request.env.user.tz or 'America/Bogota'
+        try:
+            local_tz = pytz.timezone(tz_name)
+        except Exception:
+            local_tz = pytz.timezone('America/Bogota')
+
+        now_local = datetime.now(local_tz)
+        start_local = None
+        end_local = None
 
         if date_filter == 'today':
-            start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
-            end_date = now.replace(hour=23, minute=59, second=59, microsecond=999999)
+            start_local = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+            end_local = now_local.replace(hour=23, minute=59, second=59, microsecond=999999)
         elif date_filter == 'week':
-            start_date = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-            end_date = (start_date + timedelta(days=6)).replace(hour=23, minute=59, second=59, microsecond=999999)
+            start_local = (now_local - timedelta(days=now_local.weekday())).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            end_local = (start_local + timedelta(days=6)).replace(
+                hour=23, minute=59, second=59, microsecond=999999
+            )
         elif date_filter == 'month':
-            start_date = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-            next_month = now.replace(day=28) + timedelta(days=4)
-            end_date = (next_month - timedelta(days=next_month.day)).replace(
+            start_local = now_local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            next_month = now_local.replace(day=28) + timedelta(days=4)
+            end_local = (next_month - timedelta(days=next_month.day)).replace(
                 hour=23, minute=59, second=59, microsecond=999999
             )
         elif date_filter == 'year':
-            start_date = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
-            end_date = now.replace(month=12, day=31, hour=23, minute=59, second=59, microsecond=999999)
+            start_local = now_local.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            end_local = now_local.replace(month=12, day=31, hour=23, minute=59, second=59, microsecond=999999)
         elif date_filter == 'custom':
             if start_date_str:
                 try:
-                    start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
+                    d = datetime.strptime(start_date_str, '%Y-%m-%d')
+                    start_local = local_tz.localize(d.replace(hour=0, minute=0, second=0))
                 except ValueError:
                     pass
             if end_date_str:
                 try:
-                    end_date = datetime.strptime(end_date_str, '%Y-%m-%d').replace(
-                        hour=23, minute=59, second=59, microsecond=999999
-                    )
+                    d = datetime.strptime(end_date_str, '%Y-%m-%d')
+                    end_local = local_tz.localize(d.replace(hour=23, minute=59, second=59))
                 except ValueError:
                     pass
 
-        if start_date:
-            domain.append(('checkin_time', '>=', start_date))
-        if end_date:
-            domain.append(('checkin_time', '<=', end_date))
+        if start_local:
+            start_utc = start_local.astimezone(pytz.UTC).replace(tzinfo=None)
+            domain.append(('checkin_time', '>=', fields.Datetime.to_string(start_utc)))
+        if end_local:
+            end_utc = end_local.astimezone(pytz.UTC).replace(tzinfo=None)
+            domain.append(('checkin_time', '<=', fields.Datetime.to_string(end_utc)))
 
-        visits = request.env['sos.visit.report'].search(domain, order='checkin_time desc')
+        # Orden cronológico ascendente para trazado de ruta 1 -> 2 -> 3
+        visits = request.env['sos.visit.report'].search(domain, order='checkin_time asc, id asc')
         users = request.env['res.users'].sudo().search([('share', '=', False)], order='name asc')
         partners = request.env['res.partner'].sudo().search(
             ['|', ('customer_rank', '>', 0), ('is_company', '=', True)], order='name asc'
@@ -85,14 +119,34 @@ class SosComercialVisitMapController(http.Controller):
         for v in visits:
             if not v.latitude and not v.longitude:
                 continue
+
+            checkin_local_dt = None
+            if v.checkin_time:
+                checkin_local_dt = pytz.UTC.localize(v.checkin_time).astimezone(local_tz)
+            checkout_local_dt = None
+            if v.checkout_time:
+                checkout_local_dt = pytz.UTC.localize(v.checkout_time).astimezone(local_tz)
+
+            duration_min = None
+            if checkin_local_dt and checkout_local_dt and checkout_local_dt >= checkin_local_dt:
+                duration_min = int((checkout_local_dt - checkin_local_dt).total_seconds() // 60)
+
+            has_evidence = bool(v.evidence_image)
             visits_payload.append({
                 'id': v.id,
                 'name': v.name,
+                'user_id': v.user_id.id,
                 'user_name': v.user_id.name or '',
+                'user_color': _resolve_user_color(v.user_id),
+                'partner_id': v.partner_id.id,
                 'partner_name': v.partner_id.name or '',
                 'concept_name': v.concept_id.name or '',
                 'action_type': v.action_type or 'note',
-                'checkin_time': v.checkin_time.strftime('%Y-%m-%d %H:%M') if v.checkin_time else '',
+                'icon_kind': _resolve_icon_kind(v),
+                'visit_day': checkin_local_dt.strftime('%Y-%m-%d') if checkin_local_dt else '',
+                'checkin_time': checkin_local_dt.strftime('%Y-%m-%d %H:%M') if checkin_local_dt else '',
+                'checkin_hour': checkin_local_dt.strftime('%H:%M') if checkin_local_dt else '',
+                'duration_min': duration_min,
                 'latitude': float(v.latitude),
                 'longitude': float(v.longitude),
                 'description': v.description or '',
@@ -100,11 +154,14 @@ class SosComercialVisitMapController(http.Controller):
                 'order_name': v.order_id.name if v.order_id else None,
                 'payment_id': v.payment_id.id if v.payment_id else None,
                 'payment_name': (v.payment_id.name or v.payment_id.ref or 'Ver Recaudo') if v.payment_id else None,
+                'has_evidence': has_evidence,
+                'evidence_url': f'/web/image/sos.visit.report/{v.id}/evidence_image' if has_evidence else None,
             })
 
         return request.render('sos_comercial_api.visit_map_template', {
             'visits_count': len(visits_payload),
             'visits_json': json.dumps(visits_payload),
+            'tz_name': tz_name,
             'users': users,
             'partners': partners,
             'concepts': concepts,
