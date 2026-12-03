@@ -99,9 +99,8 @@
                 <button type="submit" class="sos-btn">Filtrar</button>
             </form>
 
-            <div id="sos-map"/>
+            <div id="sos-map" t-att-data-visits="visits_json"/>
 
-            <script id="visits-data" type="application/json"><t t-esc="visits_json"/></script>
             <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"/>
             <script type="text/javascript">//<![CDATA[
                 function toggleCustomDates() {
@@ -117,6 +116,7 @@
                     });
                 }
 
+                var mapEl = document.getElementById('sos-map');
                 var map = L.map('sos-map').setView([6.2442, -75.5812], 6);
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     maxZoom: 19,
@@ -125,7 +125,7 @@
 
                 var visits = [];
                 try {
-                    visits = JSON.parse(document.getElementById('visits-data').textContent || '[]');
+                    visits = JSON.parse(mapEl.getAttribute('data-visits') || '[]');
                 } catch (e) {
                     visits = [];
                 }
