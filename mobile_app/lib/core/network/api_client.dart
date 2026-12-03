@@ -40,10 +40,31 @@ class ApiClient {
               ),
             );
 
+  String? getSessionCookie(String odooBaseUrl, String database) {
+    final cleanBase = odooBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    return _dbSessionCookies['$cleanBase|$database'];
+  }
+
+  void _captureSessionCookie(
+    Response<dynamic> response,
+    String cleanBase,
+    String database,
+  ) {
+    final setCookies = response.headers.map['set-cookie'];
+    if (setCookies == null) return;
+    for (final raw in setCookies) {
+      if (raw.contains('session_id=')) {
+        final value = raw.split('session_id=')[1].split(';')[0].trim();
+        if (value.isNotEmpty) {
+          _dbSessionCookies['$cleanBase|$database'] = value;
+          return;
+        }
+      }
+    }
+  }
+
   /// En servidores Odoo multi-BD sin dbfilter, obtiene una cookie session_id
   /// vinculada a la base de datos antes de invocar /api/v2/sos-comercial/*.
-  /// Importante: NO enviar Content-Type: application/json en este GET para que
-  /// Odoo 15 lo procese como HttpRequest y enlace session.db correctamente.
   Future<String?> _ensureDbSessionCookie(
     String cleanBase,
     String database, {
@@ -64,22 +85,11 @@ class ApiClient {
           validateStatus: (s) => s != null && s < 500,
         ),
       );
-      final setCookies = resp.headers.map['set-cookie'];
-      if (setCookies != null) {
-        for (final raw in setCookies) {
-          if (raw.contains('session_id=')) {
-            final value = raw.split('session_id=')[1].split(';')[0].trim();
-            if (value.isNotEmpty) {
-              _dbSessionCookies[key] = value;
-              return value;
-            }
-          }
-        }
-      }
+      _captureSessionCookie(resp, cleanBase, database);
+      return _dbSessionCookies[key];
     } catch (_) {
-      // Si el servidor usa dbfilter o falla este paso, continuamos normalmente
+      return null;
     }
-    return null;
   }
 
   /// Paso 1: Consulta licencia, módulos contratados, branding y URL Odoo en sos_cloud_panel.
@@ -108,8 +118,6 @@ class ApiClient {
   }
 
   /// Paso 2: Autenticación Bearer Token contra Odoo v2 (/api/v2/sos-comercial/auth/login).
-  /// Envía el cuerpo JSON con text/plain para compatibilidad total con type='http'
-  /// en Odoo 15, 16, 17, 18 y futuras versiones.
   Future<({String accessToken, SessionUser user})> loginOdoo({
     required String odooBaseUrl,
     required String database,
@@ -119,7 +127,8 @@ class ApiClient {
     String deviceName = 'Android',
   }) async {
     final cleanBase = odooBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    final sessionCookie = await _ensureDbSessionCookie(cleanBase, database, forceRefresh: true);
+    final sessionCookie =
+        await _ensureDbSessionCookie(cleanBase, database, forceRefresh: true);
     final payload = jsonEncode({
       'database': database,
       'login': login.trim(),
@@ -129,18 +138,23 @@ class ApiClient {
     });
 
     final resp = await _safeRequest(
-      () => _dio.post(
-        '$cleanBase/api/v2/sos-comercial/auth/login',
-        data: payload,
-        options: Options(
-          contentType: 'text/plain; charset=utf-8',
-          headers: {
-            'Accept': 'application/json',
-            'X-Odoo-Database': database,
-            if (sessionCookie != null) 'Cookie': 'session_id=$sessionCookie',
-          },
-        ),
-      ),
+      () async {
+        final r = await _dio.post(
+          '$cleanBase/api/v2/sos-comercial/auth/login',
+          data: payload,
+          options: Options(
+            contentType: 'text/plain; charset=utf-8',
+            headers: {
+              'Accept': 'application/json',
+              'X-Odoo-Database': database,
+              if (sessionCookie != null) 'Cookie': 'session_id=$sessionCookie',
+            },
+          ),
+        );
+        // Capturar la nueva cookie rotada por request.session.authenticate()
+        _captureSessionCookie(r, cleanBase, database);
+        return r;
+      },
     );
     final map = Map<String, dynamic>.from(resp.data as Map);
     final token = (map['access_token'] ?? '').toString();
@@ -158,13 +172,13 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
   }) async {
     final cleanBase = odooBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    final sessionCookie = await _ensureDbSessionCookie(cleanBase, database);
     final params = <String, dynamic>{
       'db': database,
       if (queryParameters != null) ...queryParameters,
     };
-    return _safeRequest(
-      () => _dio.get(
+
+    Future<Response<dynamic>> execute(String? cookie) async {
+      final r = await _dio.get(
         '$cleanBase$path',
         queryParameters: params,
         options: Options(
@@ -172,11 +186,27 @@ class ApiClient {
             'Accept': 'application/json',
             'Authorization': 'Bearer $accessToken',
             'X-Odoo-Database': database,
-            if (sessionCookie != null) 'Cookie': 'session_id=$sessionCookie',
+            if (cookie != null) 'Cookie': 'session_id=$cookie',
           },
         ),
-      ),
-    );
+      );
+      _captureSessionCookie(r, cleanBase, database);
+      return r;
+    }
+
+    return _safeRequest(() async {
+      final cookie = await _ensureDbSessionCookie(cleanBase, database);
+      var r = await execute(cookie);
+      if (r.statusCode == 404) {
+        final refreshed = await _ensureDbSessionCookie(
+          cleanBase,
+          database,
+          forceRefresh: true,
+        );
+        r = await execute(refreshed);
+      }
+      return r;
+    });
   }
 
   Future<ApiResponse> postOdoo({
@@ -187,23 +217,40 @@ class ApiClient {
     required Map<String, dynamic> data,
   }) async {
     final cleanBase = odooBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    final sessionCookie = await _ensureDbSessionCookie(cleanBase, database);
-    return _safeRequest(
-      () => _dio.post(
+    final encoded = jsonEncode(data);
+
+    Future<Response<dynamic>> execute(String? cookie) async {
+      final r = await _dio.post(
         '$cleanBase$path',
         queryParameters: {'db': database},
-        data: jsonEncode(data),
+        data: encoded,
         options: Options(
           contentType: 'text/plain; charset=utf-8',
           headers: {
             'Accept': 'application/json',
             'Authorization': 'Bearer $accessToken',
             'X-Odoo-Database': database,
-            if (sessionCookie != null) 'Cookie': 'session_id=$sessionCookie',
+            if (cookie != null) 'Cookie': 'session_id=$cookie',
           },
         ),
-      ),
-    );
+      );
+      _captureSessionCookie(r, cleanBase, database);
+      return r;
+    }
+
+    return _safeRequest(() async {
+      final cookie = await _ensureDbSessionCookie(cleanBase, database);
+      var r = await execute(cookie);
+      if (r.statusCode == 404) {
+        final refreshed = await _ensureDbSessionCookie(
+          cleanBase,
+          database,
+          forceRefresh: true,
+        );
+        r = await execute(refreshed);
+      }
+      return r;
+    });
   }
 
   Future<ApiResponse> _safeRequest(Future<Response<dynamic>> Function() call) async {
