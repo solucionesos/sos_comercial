@@ -190,24 +190,28 @@ class SosComercialSyncController(http.Controller):
         partners = ctx_model.search(domain, limit=limit, offset=offset, order='id asc')
 
         today = fields.Date.context_today(user)
-        # Calcular saldo vencido real por cliente en una sola consulta agrupada
+        # Calcular cartera total y saldo vencido directamente desde facturas abiertas
+        # (evita conflictos con módulos de terceros que sobreescriben res.partner.credit)
         partner_ids = partners.ids
+        total_due_map = {}
         overdue_map = {}
         if partner_ids:
-            overdue_invs = env['account.move'].sudo().search([
+            open_invs = env['account.move'].sudo().search([
                 ('partner_id', 'in', partner_ids),
                 ('move_type', '=', 'out_invoice'),
                 ('state', '=', 'posted'),
                 ('amount_residual', '>', 0),
-                ('invoice_date_due', '<', today),
             ])
-            for inv in overdue_invs:
+            for inv in open_invs:
                 pid = inv.partner_id.id
-                overdue_map[pid] = overdue_map.get(pid, 0.0) + float(inv.amount_residual)
+                residual = float(inv.amount_residual or 0.0)
+                total_due_map[pid] = total_due_map.get(pid, 0.0) + residual
+                if inv.invoice_date_due and inv.invoice_date_due < today:
+                    overdue_map[pid] = overdue_map.get(pid, 0.0) + residual
 
         items = []
         for c in partners:
-            total_due = round(float(getattr(c, 'credit', 0.0) or 0.0), 2)
+            total_due = round(total_due_map.get(c.id, 0.0), 2)
             overdue_amt = round(overdue_map.get(c.id, 0.0), 2)
             items.append({
                 'id': c.id,
