@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="visit_map_template" name="Visit Map View">
+        &lt;!DOCTYPE html&gt;
+        <html>
+            <head>
+                <title>Mapa de Visitas - Fuerza de Ventas</title>
+                <!-- Bootstrap CSS -->
+                <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
+                <!-- Leaflet Map CSS -->
+                <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+                <style>
+                    body {
+                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                        background-color: #f8f9fa;
+                        padding: 20px;
+                    }
+                    .filter-card {
+                        background: white;
+                        border-radius: 12px;
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+                        padding: 20px;
+                        margin-bottom: 20px;
+                    }
+                    #map {
+                        height: calc(100vh - 200px);
+                        min-height: 500px;
+                        border-radius: 12px;
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+                    }
+                    .leaflet-popup-content-value {
+                        font-weight: 500;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="container-fluid">
+                    <div class="row">
+                        <!-- Panel de Filtros -->
+                        <div class="col-12">
+                            <div class="filter-card">
+                                <h4 class="mb-3 text-primary">📍 Filtros del Mapa de Visitas</h4>
+                                <form action="/sales_visit/map" method="get" class="row g-3 align-items-end">
+                                    <!-- Filtro Asesor -->
+                                    <div class="col-md-3">
+                                        <label for="user_id" class="form-label fw-bold">Asesor (Vendedor)</label>
+                                        <select name="user_id" id="user_id" class="form-select">
+                                            <option value="all">-- Todos los Asesores --</option>
+                                            <t t-foreach="users" t-as="u">
+                                                <option t-att-value="u.id" t-att-selected="u.id == selected_user_id">
+                                                    <t t-esc="u.name"/>
+                                                </option>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <!-- Filtro Cliente -->
+                                    <div class="col-md-3">
+                                        <label for="partner_id" class="form-label fw-bold">Cliente</label>
+                                        <select name="partner_id" id="partner_id" class="form-select">
+                                            <option value="all">-- Todos los Clientes --</option>
+                                            <t t-foreach="partners" t-as="p">
+                                                <option t-att-value="p.id" t-att-selected="p.id == selected_partner_id">
+                                                    <t t-esc="p.name"/>
+                                                </option>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <!-- Rango Preestablecido -->
+                                    <div class="col-md-2">
+                                        <label for="date_filter" class="form-label fw-bold">Rango de Fecha</label>
+                                        <select name="date_filter" id="date_filter" class="form-select" onchange="toggleCustomDates()">
+                                            <option value="today" t-att-selected="date_filter == 'today'">Hoy</option>
+                                            <option value="week" t-att-selected="date_filter == 'week'">Esta Semana</option>
+                                            <option value="month" t-att-selected="date_filter == 'month'">Este Mes</option>
+                                            <option value="year" t-att-selected="date_filter == 'year'">Este Año</option>
+                                            <option value="custom" t-att-selected="date_filter == 'custom'">Personalizado</option>
+                                        </select>
+                                    </div>
+
+                                    <!-- Fechas Personalizadas -->
+                                    <div class="col-md-2 custom-date-inputs" style="display: none;">
+                                        <label for="start_date" class="form-label fw-bold">Desde</label>
+                                        <input type="date" name="start_date" id="start_date" class="form-control" t-att-value="start_date"/>
+                                    </div>
+                                    <div class="col-md-2 custom-date-inputs" style="display: none;">
+                                        <label for="end_date" class="form-label fw-bold">Hasta</label>
+                                        <input type="date" name="end_date" id="end_date" class="form-control" t-att-value="end_date"/>
+                                    </div>
+
+                                    <!-- Botones -->
+                                    <div class="col-md-2 d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary w-100 fw-bold">🔍 Filtrar</button>
+                                        <a href="/sales_visit/map" class="btn btn-secondary fw-bold">🔄 Limpiar</a>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Mapa Leaflet -->
+                        <div class="col-12">
+                            <div id="map"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leaflet JS CDN -->
+                <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                <script>
+                    function toggleCustomDates() {
+                        var dateFilter = document.getElementById('date_filter').value;
+                        var customInputs = document.querySelectorAll('.custom-date-inputs');
+                        customInputs.forEach(function(el) {
+                            el.style.display = (dateFilter === 'custom') ? 'block' : 'none';
+                        });
+                    }
+
+                    // Ejecutar en carga de página
+                    toggleCustomDates();
+
+                    // Inicializar Mapa
+                    var map = L.map('map').setView([4.570868, -74.297333], 6); // Centrado en Colombia por defecto
+
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '© OpenStreetMap contributors'
+                    }).addTo(map);
+
+                    var markers = [];
+
+                    // Renderizar pines de visitas pasados desde el controlador
+                    <t t-foreach="visits" t-as="v">
+                        <t t-if="v.latitude and v.longitude">
+                            var lat = <t t-esc="v.latitude"/>;
+                            var lon = <t t-esc="v.longitude"/>;
+                            
+                            var popupText = `
+                                <div style="font-size: 13px;">
+                                    <h6 style="margin: 0 0 5px 0; color: #007bff;"><t t-esc="v.name"/></h6>
+                                    <b>Asesor:</b> <t t-esc="v.user_id.name"/><br/>
+                                    <b>Cliente:</b> <t t-esc="v.partner_id.name"/><br/>
+                                    <b>Concepto:</b> <span class="badge bg-info text-dark"><t t-esc="v.concept_id.name"/></span><br/>
+                                    <b>Fecha:</b> <t t-esc="v.checkin_time"/><br/>
+                                    <t t-if="v.description"><b>Notas:</b> <t t-esc="v.description"/><br/></t>
+                                    <t t-if="v.order_id">
+                                        <b>Pedido:</b> <a t-attf-href="/web#id=#{v.order_id.id}&amp;model=sale.order&amp;view_type=form" target="_blank" class="fw-bold"><t t-esc="v.order_id.name"/></a><br/>
+                                    </t>
+                                    <t t-if="v.payment_id">
+                                        <b>Recaudo:</b> <a t-attf-href="/web#id=#{v.payment_id.id}&amp;model=account.payment&amp;view_type=form" target="_blank" class="fw-bold"><t t-esc="v.payment_id.ref or 'Ver Recaudo'"/></a><br/>
+                                    </t>
+                                </div>
+                            `;
+
+                            var marker = L.marker([lat, lon]).addTo(map).bindPopup(popupText);
+                            markers.push(marker);
+                        </t>
+                    </t>
+
+                    // Ajustar zoom del mapa para abarcar todos los pines
+                    if (markers.length > 0) {
+                        var group = new L.featureGroup(markers);
+                        map.fitBounds(group.getBounds(), { padding: [50, 50] });
+                    }
+                </script>
+            </body>
+        </html>
+    </template>
+</odoo>

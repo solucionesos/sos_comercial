@@ -1,0 +1,31 @@
+# Python / Odoo
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+.env
+*.egg-info/
+
+# Flutter / Dart / Android
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub-cache/
+**/.pub/
+**/.gradle/
+**/android/local.properties
+**/android/.gradle/
+*.apk
+*.aab
+*.ipa
+
+# IDEs / OS
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

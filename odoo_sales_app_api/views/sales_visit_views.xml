@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Vistas para Conceptos de Visita -->
+    <record id="view_sales_visit_concept_tree" model="ir.ui.view">
+        <field name="name">sales.visit.concept.tree</field>
+        <field name="model">sales.visit.concept</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="name"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_sales_visit_concept" model="ir.actions.act_window">
+        <field name="name">Conceptos de Visita</field>
+        <field name="res_model">sales.visit.concept</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Crea el primer concepto de visita (ej. Toma de pedido, Recaudo, Entrega de muestras).
+            </p>
+        </field>
+    </record>
+
+    <!-- Vistas para Reportes de Visita -->
+    <record id="view_sales_visit_report_tree" model="ir.ui.view">
+        <field name="name">sales.visit.report.tree</field>
+        <field name="model">sales.visit.report</field>
+        <field name="arch" type="xml">
+            <tree string="Reportes de Visita" create="false" edit="false">
+                <field name="name"/>
+                <field name="checkin_time"/>
+                <field name="user_id"/>
+                <field name="partner_id"/>
+                <field name="concept_id"/>
+                <field name="order_id" widget="many2one_clickable"/>
+                <field name="payment_id" widget="many2one_clickable"/>
+                <field name="latitude"/>
+                <field name="longitude"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_sales_visit_report_form" model="ir.ui.view">
+        <field name="name">sales.visit.report.form</field>
+        <field name="model">sales.visit.report</field>
+        <field name="arch" type="xml">
+            <form string="Reporte de Visita" create="false" edit="false">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Detalles de la Visita">
+                            <field name="partner_id" readonly="1"/>
+                            <field name="user_id" readonly="1"/>
+                            <field name="checkin_time" readonly="1"/>
+                            <field name="concept_id" readonly="1"/>
+                        </group>
+                        <group string="Enlaces Relacionados">
+                            <field name="order_id" attrs="{'invisible': [('order_id', '=', False)]}"/>
+                            <field name="payment_id" attrs="{'invisible': [('payment_id', '=', False)]}"/>
+                        </group>
+                    </group>
+                    <group string="Ubicación y Descripción">
+                        <group>
+                            <field name="latitude" readonly="1"/>
+                            <field name="longitude" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="description" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_sales_visit_report" model="ir.actions.act_window">
+        <field name="name">Reportes de Visita</field>
+        <field name="res_model">sales.visit.report</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Acción URL para abrir el Mapa de Visitas -->
+    <record id="action_sales_visit_map" model="ir.actions.act_url">
+        <field name="name">Mapa de Visitas</field>
+        <field name="url">/sales_visit/map</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- Menús de Fuerza de Ventas -->
+    <menuitem id="menu_sales_force_root" name="Fuerza de Ventas" web_icon="contacts,static/description/icon.png" sequence="20"/>
+    
+    <menuitem id="menu_sales_visit_map" name="Mapa de Visitas" parent="menu_sales_force_root" action="action_sales_visit_map" sequence="10"/>
+    <menuitem id="menu_sales_visit_report" name="Historial de Visitas" parent="menu_sales_force_root" action="action_sales_visit_report" sequence="20"/>
+    
+    <menuitem id="menu_sales_visit_concept" name="Conceptos de Visita" parent="menu_sales_force_root" action="action_sales_visit_concept" sequence="30"/>
+</odoo>
