@@ -1,0 +1,420 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/providers/app_providers.dart';
+import '../../catalog/domain/pricelist_helper.dart';
+import '../../catalog/presentation/catalog_screen.dart';
+
+class _CartLine {
+  final Product product;
+  double quantity;
+  double unitPrice;
+  double discount = 0.0;
+
+  _CartLine({
+    required this.product,
+    required this.quantity,
+    required this.unitPrice,
+  });
+
+  double get subtotal => quantity * unitPrice * (1.0 - (discount / 100.0));
+  double get taxAmount => subtotal * (PricelistHelper.totalTaxPercent(product) / 100.0);
+  double get total => subtotal + taxAmount;
+}
+
+class OrderScreen extends ConsumerStatefulWidget {
+  final Customer customer;
+
+  const OrderScreen({super.key, required this.customer});
+
+  @override
+  ConsumerState<OrderScreen> createState() => _OrderScreenState();
+}
+
+class _OrderScreenState extends ConsumerState<OrderScreen> {
+  final List<_CartLine> _lines = [];
+  final _noteCtrl = TextEditingController();
+  Pricelist? _customerPricelist;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCustomerPricelist();
+  }
+
+  Future<void> _loadCustomerPricelist() async {
+    final pid = widget.customer.pricelistId;
+    if (pid == null) return;
+    final db = ref.read(appDatabaseProvider);
+    final pl = await (db.select(db.pricelists)..where((t) => t.id.equals(pid)))
+        .getSingleOrNull();
+    if (mounted) setState(() => _customerPricelist = pl);
+  }
+
+  @override
+  void dispose() {
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  double get _subtotal => _lines.fold(0.0, (s, l) => s + l.subtotal);
+  double get _taxes => _lines.fold(0.0, (s, l) => s + l.taxAmount);
+  double get _grandTotal => _subtotal + _taxes;
+
+  void _openProductPicker(List<Product> products) {
+    String query = '';
+    final usePricelists =
+        ref.read(sessionControllerProvider).license?.modules.pricelists == true;
+    final symbol = ref.read(sessionControllerProvider).user?.currencySymbol ?? '\$';
+    final fmt = NumberFormat('#,##0.##', 'es_CO');
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final filtered = products.where((p) {
+              if (query.isEmpty) return true;
+              final q = query.toLowerCase();
+              return p.name.toLowerCase().contains(q) ||
+                  p.defaultCode.toLowerCase().contains(q) ||
+                  p.barcode.toLowerCase().contains(q);
+            }).toList();
+
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.85,
+              maxChildSize: 0.95,
+              builder: (_, scrollCtrl) {
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: TextField(
+                        autofocus: true,
+                        onChanged: (v) => setSheetState(() => query = v.trim()),
+                        decoration: const InputDecoration(
+                          hintText: 'Buscar producto para agregar...',
+                          prefixIcon: Icon(Icons.search),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        controller: scrollCtrl,
+                        itemCount: filtered.length,
+                        itemBuilder: (_, idx) {
+                          final prod = filtered[idx];
+                          final price = usePricelists
+                              ? PricelistHelper.computeUnitPrice(
+                                  product: prod,
+                                  quantity: 1,
+                                  pricelist: _customerPricelist,
+                                )
+                              : prod.listPrice;
+                          return ListTile(
+                            title: Text(prod.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text(
+                              '$symbol${fmt.format(price)} · Stock: ${fmt.format(prod.qtyAvailable)}',
+                            ),
+                            trailing: const Icon(Icons.add_circle_outline),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _addProduct(prod);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _addProduct(Product prod) {
+    final usePricelists =
+        ref.read(sessionControllerProvider).license?.modules.pricelists == true;
+    setState(() {
+      final existingIdx = _lines.indexWhere((l) => l.product.id == prod.id);
+      if (existingIdx >= 0) {
+        final line = _lines[existingIdx];
+        line.quantity += 1;
+        if (usePricelists) {
+          line.unitPrice = PricelistHelper.computeUnitPrice(
+            product: prod,
+            quantity: line.quantity,
+            pricelist: _customerPricelist,
+          );
+        }
+      } else {
+        final price = usePricelists
+            ? PricelistHelper.computeUnitPrice(
+                product: prod,
+                quantity: 1,
+                pricelist: _customerPricelist,
+              )
+            : prod.listPrice;
+        _lines.add(_CartLine(product: prod, quantity: 1, unitPrice: price));
+      }
+    });
+  }
+
+  Future<void> _saveOrder() async {
+    if (_lines.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Agregue al menos un producto al pedido.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final symbol = ref.read(sessionControllerProvider).user?.currencySymbol ?? '\$';
+      final fmt = NumberFormat('#,##0.##', 'es_CO');
+      final sync = ref.read(outboxSyncServiceProvider);
+      final summary = 'Pedido ${widget.customer.name} · $symbol${fmt.format(_grandTotal)}';
+
+      final uuid = await sync.enqueue(
+        entityType: 'order',
+        summaryTitle: summary,
+        payload: {
+          'partner_id': widget.customer.id,
+          'pricelist_id': _customerPricelist?.id ?? widget.customer.pricelistId,
+          'note': _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+          'created_at_mobile': DateTime.now().toUtc().toIso8601String(),
+          'lines': _lines
+              .map((l) => {
+                    'product_id': l.product.id,
+                    'quantity': l.quantity,
+                    'price_unit': l.unitPrice,
+                    'discount': l.discount,
+                  })
+              .toList(),
+        },
+      );
+
+      final session = ref.read(sessionControllerProvider);
+      if (session.license != null && session.accessToken != null) {
+        await sync
+            .pushOutbox(license: session.license!, accessToken: session.accessToken!)
+            .catchError((_) => (ok: 0, failed: 0));
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pedido guardado correctamente.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        context.pop(<String, dynamic>{
+          'client_uuid': uuid,
+          'summary': summary,
+          'total': _grandTotal,
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final productsAsync = ref.watch(catalogProductsProvider);
+    final session = ref.watch(sessionControllerProvider);
+    final symbol = session.user?.currencySymbol ?? '\$';
+    final fmt = NumberFormat('#,##0.##', 'es_CO');
+    final colors = Theme.of(context).colorScheme;
+
+    final creditLimit = widget.customer.creditLimit;
+    final projectedDebt = widget.customer.totalDue + _grandTotal;
+    final exceedsCredit = creditLimit > 0 && projectedDebt > creditLimit;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Toma de Pedido')),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            color: colors.secondary.withOpacity(0.08),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.customer.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                if (_customerPricelist != null)
+                  Text(
+                    'Tarifa aplicada: ${_customerPricelist!.name}',
+                    style: TextStyle(fontSize: 12, color: colors.secondary),
+                  ),
+                if (exceedsCredit)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      '⚠️ Advertencia: Este pedido excede el cupo de crédito ($symbol${fmt.format(creditLimit)}).',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.red.shade800,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: productsAsync.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (err, _) => Text('Error catálogo: $err'),
+              data: (products) => OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                onPressed: products.isEmpty ? null : () => _openProductPicker(products),
+                icon: const Icon(Icons.add_shopping_cart_rounded),
+                label: const Text('Agregar Producto al Carrito'),
+              ),
+            ),
+          ),
+
+          Expanded(
+            child: _lines.isEmpty
+                ? const Center(
+                    child: Text(
+                      'El carrito está vacío.\nAgregue productos para armar el pedido.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: _lines.length,
+                    itemBuilder: (_, idx) {
+                      final line = _lines[idx];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      line.product.name,
+                                      style: const TextStyle(fontWeight: FontWeight.bold),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '$symbol${fmt.format(line.unitPrice)} x ${fmt.format(line.quantity)} = $symbol${fmt.format(line.total)}',
+                                      style: TextStyle(fontSize: 13, color: colors.primary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.remove_circle_outline),
+                                onPressed: () {
+                                  setState(() {
+                                    if (line.quantity > 1) {
+                                      line.quantity -= 1;
+                                    } else {
+                                      _lines.removeAt(idx);
+                                    }
+                                  });
+                                },
+                              ),
+                              Text(
+                                fmt.format(line.quantity),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.add_circle_outline),
+                                onPressed: () => setState(() => line.quantity += 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Color(0xFFE4DED9))),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _noteCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nota de entrega (opcional)',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Subtotal: $symbol${fmt.format(_subtotal)}'),
+                      Text('Impuestos: $symbol${fmt.format(_taxes)}'),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('TOTAL', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text(
+                        '$symbol${fmt.format(_grandTotal)}',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: colors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: _saving ? null : _saveOrder,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Text('Confirmar Pedido'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

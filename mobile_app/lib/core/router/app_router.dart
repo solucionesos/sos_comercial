@@ -1,10 +1,16 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/catalog/presentation/catalog_screen.dart';
+import '../../features/customers/presentation/create_customer_screen.dart';
+import '../../features/customers/presentation/customers_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/orders/presentation/order_screen.dart';
+import '../../features/payments/presentation/payment_screen.dart';
 import '../../features/sync/presentation/outbox_screen.dart';
+import '../../features/visits/presentation/visit_flow_screen.dart';
+import '../database/app_database.dart';
 import '../providers/app_providers.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -25,11 +31,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return '/dashboard';
       }
 
-      // Guardias por módulos habilitados en la licencia
+      // Guardias estrictas por módulos contratados en la licencia
       final mods = session.license?.modules;
       if (isAuth && mods != null) {
         if (loc.startsWith('/catalog') && !mods.catalog) return '/dashboard';
+        if (loc == '/customers/create' && !mods.createCustomers) return '/customers';
         if (loc.startsWith('/customers') && !mods.customers) return '/dashboard';
+        if (loc.startsWith('/visit-flow') && !mods.visitsGps) return '/dashboard';
+        if (loc.startsWith('/orders') && !mods.orders) return '/dashboard';
+        if (loc.startsWith('/payments') && !mods.paymentsPortfolio) return '/dashboard';
       }
       return null;
     },
@@ -48,41 +58,37 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/catalog',
-        builder: (context, state) => const _ModulePlaceholderScreen(
-          title: 'Catálogo de Productos',
-          phaseNote: 'Disponible en Fase 4.1 (Catálogo y Tarifas).',
-        ),
+        builder: (context, state) => const CatalogScreen(),
       ),
       GoRoute(
         path: '/customers',
-        builder: (context, state) => const _ModulePlaceholderScreen(
-          title: 'Clientes y Visitas',
-          phaseNote: 'Disponible en Fase 4.2 (Clientes, Visitas GPS, Pedidos y Recaudos).',
-        ),
+        builder: (context, state) => const CustomersScreen(),
+      ),
+      GoRoute(
+        path: '/customers/create',
+        builder: (context, state) => const CreateCustomerScreen(),
+      ),
+      GoRoute(
+        path: '/visit-flow',
+        builder: (context, state) {
+          final customer = state.extra as Customer;
+          return VisitFlowScreen(customer: customer);
+        },
+      ),
+      GoRoute(
+        path: '/orders',
+        builder: (context, state) {
+          final customer = state.extra as Customer;
+          return OrderScreen(customer: customer);
+        },
+      ),
+      GoRoute(
+        path: '/payments',
+        builder: (context, state) {
+          final customer = state.extra as Customer;
+          return PaymentScreen(customer: customer);
+        },
       ),
     ],
   );
 });
-
-class _ModulePlaceholderScreen extends StatelessWidget {
-  final String title;
-  final String phaseNote;
-
-  const _ModulePlaceholderScreen({
-    required this.title,
-    required this.phaseNote,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(phaseNote, textAlign: TextAlign.center),
-        ),
-      ),
-    );
-  }
-}
