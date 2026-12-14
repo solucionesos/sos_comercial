@@ -7,6 +7,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/barcode_scanner_screen.dart';
 import '../../../core/widgets/signature_pad_dialog.dart';
+import '../../../core/widgets/voice_mic_button.dart';
 import '../../catalog/domain/pricelist_helper.dart';
 import '../../catalog/presentation/catalog_screen.dart';
 import '../../receipts/receipt_service.dart';
@@ -532,9 +533,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                       Expanded(
                         child: TextField(
                           controller: _noteCtrl,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Nota de entrega (opcional)',
                             isDense: true,
+                            suffixIcon: VoiceMicButton(
+                              controller: _noteCtrl,
+                              tooltip: 'Dictar nota',
+                            ),
                           ),
                         ),
                       ),

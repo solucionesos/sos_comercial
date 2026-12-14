@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../orders/presentation/order_screen.dart';
 
 final customersListProvider = StreamProvider<List<Customer>>((ref) {
   final db = ref.watch(appDatabaseProvider);
@@ -48,7 +49,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -117,6 +118,20 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                       ),
                     ],
                   ),
+                ),
+                _CustomerInsightsCard(
+                  customer: customer,
+                  allowOrders: mods?.orders == true,
+                  onLoadSuggested: (suggested) {
+                    Navigator.pop(ctx);
+                    context.push(
+                      '/orders',
+                      extra: OrderScreenArgs(
+                        customer: customer,
+                        prefillLines: suggested,
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
 
@@ -304,6 +319,165 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _CustomerInsightsCard extends ConsumerStatefulWidget {
+  final Customer customer;
+  final bool allowOrders;
+  final void Function(List<Map<String, dynamic>> suggested) onLoadSuggested;
+
+  const _CustomerInsightsCard({
+    required this.customer,
+    required this.allowOrders,
+    required this.onLoadSuggested,
+  });
+
+  @override
+  ConsumerState<_CustomerInsightsCard> createState() => _CustomerInsightsCardState();
+}
+
+class _CustomerInsightsCardState extends ConsumerState<_CustomerInsightsCard> {
+  bool _loading = true;
+  List<Map<String, dynamic>> _alerts = [];
+  List<Map<String, dynamic>> _suggested = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchInsights();
+  }
+
+  Future<void> _fetchInsights() async {
+    final session = ref.read(sessionControllerProvider);
+    final license = session.license;
+    final token = session.accessToken;
+    if (license == null || token == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+
+    try {
+      final api = ref.read(apiClientProvider);
+      final resp = await api.getOdoo(
+        odooBaseUrl: license.odooBaseUrl,
+        database: license.odooDatabase,
+        accessToken: token,
+        path: '/api/v2/sos-comercial/customers/${widget.customer.id}/insights',
+      );
+      final data = Map<String, dynamic>.from(resp.data as Map);
+      final alerts = (data['alerts'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      final suggested = (data['suggested_products'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (mounted) {
+        setState(() {
+          _alerts = alerts;
+          _suggested = suggested;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      // Modo offline o sin respuesta: ocultar silenciosamente sin bloquear al asesor
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 12),
+        child: LinearProgressIndicator(minHeight: 2),
+      );
+    }
+    if (_alerts.isEmpty && _suggested.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final alert in _alerts) _buildAlertTile(alert),
+          if (widget.allowOrders && _suggested.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.teal.shade800,
+                side: BorderSide(color: Colors.teal.shade300),
+                backgroundColor: Colors.teal.withOpacity(0.06),
+              ),
+              onPressed: () => widget.onLoadSuggested(_suggested),
+              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: Text(
+                'Cargar ${_suggested.length} sugerido${_suggested.length == 1 ? '' : 's'} al carrito',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAlertTile(Map<String, dynamic> alert) {
+    final type = (alert['type'] ?? 'info').toString();
+    final title = (alert['title'] ?? '').toString();
+    final detail = (alert['detail'] ?? '').toString();
+
+    final Color accent;
+    final IconData icon;
+    if (type == 'warning') {
+      accent = Colors.amber.shade900;
+      icon = Icons.warning_amber_rounded;
+    } else if (type == 'opportunity') {
+      accent = Colors.teal.shade800;
+      icon = Icons.lightbulb_outline_rounded;
+    } else {
+      accent = Colors.blueGrey.shade700;
+      icon = Icons.info_outline_rounded;
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: accent.withOpacity(0.09),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withOpacity(0.28)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title.isNotEmpty)
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: accent,
+                    ),
+                  ),
+                if (detail.isNotEmpty)
+                  Text(
+                    detail,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade800),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

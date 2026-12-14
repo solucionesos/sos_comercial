@@ -517,3 +517,131 @@ class SosComercialSyncController(http.Controller):
             },
             meta={'server_time': to_iso_utc(fields.Datetime.now()), 'tz': tz_name},
         )
+
+    @http.route(
+        '/api/v2/sos-comercial/customers/<int:partner_id>/insights',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_customer_insights(self, partner_id, **kw):
+        """Calcula alertas comerciales inteligentes y productos sugeridos desde Odoo (costo $0)."""
+        from datetime import datetime
+
+        env = request.sos_env
+        user = request.sos_user
+        partner = env['res.partner'].sudo().browse(partner_id)
+        if not partner.exists():
+            return json_error('NOT_FOUND', 'Cliente no encontrado.', status=404)
+
+        now_utc = datetime.utcnow()
+        today = fields.Date.context_today(user)
+        alerts = []
+
+        # 1. Análisis de cartera vencida
+        open_invs = env['account.move'].sudo().search([
+            ('partner_id', '=', partner_id),
+            ('move_type', '=', 'out_invoice'),
+            ('state', '=', 'posted'),
+            ('amount_residual', '>', 0),
+        ])
+        overdue_total = 0.0
+        max_overdue_days = 0
+        for inv in open_invs:
+            if inv.invoice_date_due and inv.invoice_date_due < today:
+                overdue_total += float(inv.amount_residual or 0.0)
+                d = (today - inv.invoice_date_due).days
+                if d > max_overdue_days:
+                    max_overdue_days = d
+
+        if overdue_total > 0:
+            alerts.append({
+                'type': 'warning',
+                'title': 'Cartera vencida',
+                'detail': f'Tiene saldo en mora (${overdue_total:,.0f}) con hasta {max_overdue_days} días de atraso.',
+            })
+
+        # 2. Análisis de frecuencia de pedidos y productos estrella
+        orders = env['sale.order'].sudo().search([
+            ('partner_id', '=', partner_id),
+            ('state', '!=', 'cancel'),
+        ], order='date_order desc, id desc', limit=20)
+
+        days_since_last_order = None
+        avg_order_value = 0.0
+        suggested_products = []
+
+        if orders:
+            last_order = orders[0]
+            if last_order.date_order:
+                days_since_last_order = max(0, (now_utc - last_order.date_order).days)
+            avg_order_value = round(sum(float(o.amount_total or 0.0) for o in orders) / len(orders), 2)
+
+            if days_since_last_order is not None and days_since_last_order >= 30:
+                alerts.append({
+                    'type': 'warning',
+                    'title': 'Cliente sin pedidos recientes',
+                    'detail': f'Lleva {days_since_last_order} días sin pedir (ticket promedio: ${avg_order_value:,.0f}).',
+                })
+
+            # Productos más comprados históricamente por este cliente
+            prod_stats = {}
+            last_order_prod_ids = set(last_order.order_line.mapped('product_id').ids)
+            for o in orders:
+                o_days = max(0, (now_utc - o.date_order).days) if o.date_order else 0
+                for line in o.order_line:
+                    if line.display_type or not line.product_id or not line.product_id.active:
+                        continue
+                    pid = line.product_id.id
+                    st = prod_stats.setdefault(pid, {
+                        'product_id': pid,
+                        'product_name': line.product_id.display_name or line.product_id.name,
+                        'times': 0,
+                        'total_qty': 0.0,
+                        'last_days_ago': o_days,
+                    })
+                    st['times'] += 1
+                    st['total_qty'] += float(line.product_uom_qty or 0.0)
+                    if o_days < st['last_days_ago']:
+                        st['last_days_ago'] = o_days
+
+            ranked = sorted(prod_stats.values(), key=lambda x: (-x['times'], -x['total_qty']))
+            for st in ranked[:5]:
+                avg_qty = max(1.0, round(st['total_qty'] / st['times'], 1))
+                suggested_products.append({
+                    'product_id': st['product_id'],
+                    'product_name': st['product_name'],
+                    'quantity': avg_qty,
+                    'times_ordered': st['times'],
+                    'last_days_ago': st['last_days_ago'],
+                    'missing_in_last': st['product_id'] not in last_order_prod_ids,
+                })
+
+            # Generar alerta de oportunidad con el producto frecuente que no pidió recientemente
+            missed = [p for p in suggested_products if p['missing_in_last'] or p['last_days_ago'] >= 30]
+            if missed:
+                top_m = missed[0]
+                alerts.append({
+                    'type': 'opportunity',
+                    'title': 'Oportunidad de recompra',
+                    'detail': f'Suele comprar "{top_m["product_name"]}" ({top_m["times_ordered"]} veces) y hace {top_m["last_days_ago"]} días no lo pide.',
+                })
+        else:
+            alerts.append({
+                'type': 'info',
+                'title': 'Cliente sin historial de pedidos',
+                'detail': 'Buena oportunidad para presentar el catálogo y concretar primera compra.',
+            })
+
+        return json_ok(
+            data={
+                'partner_id': partner_id,
+                'days_since_last_order': days_since_last_order,
+                'avg_order_value': avg_order_value,
+                'alerts': alerts,
+                'suggested_products': suggested_products,
+            },
+            meta={'server_time': to_iso_utc(fields.Datetime.now())},
+        )

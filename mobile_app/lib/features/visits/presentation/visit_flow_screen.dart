@@ -10,6 +10,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/location/gps_service.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/signature_pad_dialog.dart';
+import '../../../core/widgets/voice_mic_button.dart';
 
 final visitConceptsProvider = StreamProvider<List<VisitConcept>>((ref) {
   final db = ref.watch(appDatabaseProvider);
@@ -361,6 +362,10 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
                       labelText: selected.requiresNotes || selected.actionType == 'note'
                           ? 'Descripción / Observaciones *'
                           : 'Observaciones adicionales (opcional)',
+                      suffixIcon: VoiceMicButton(
+                        controller: _notesCtrl,
+                        tooltip: 'Dictar observaciones',
+                      ),
                     ),
                     validator: (v) {
                       if ((selected.requiresNotes || selected.actionType == 'note') &&
