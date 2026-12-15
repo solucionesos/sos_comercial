@@ -362,8 +362,8 @@ class _CustomerInsightsCardState extends ConsumerState<_CustomerInsightsCard> {
     try {
       final api = ref.read(apiClientProvider);
       final resp = await api.getOdoo(
-        odooBaseUrl: license.odooBaseUrl,
-        database: license.odooDatabase,
+        odooBaseUrl: license.odoo.baseUrl,
+        database: license.odoo.database,
         accessToken: token,
         path: '/api/v2/sos-comercial/customers/${widget.customer.id}/insights',
       );

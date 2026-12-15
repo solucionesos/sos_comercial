@@ -9,7 +9,8 @@ if (localPropertiesFile.exists()) {
 ext.flutter = [
     compileSdkVersion: localProperties.getProperty('flutter.compileSdkVersion', '36').toInteger(),
     minSdkVersion: localProperties.getProperty('flutter.minSdkVersion', '23').toInteger(),
-    targetSdkVersion: localProperties.getProperty('flutter.targetSdkVersion', '35').toInteger()
+    targetSdkVersion: localProperties.getProperty('flutter.targetSdkVersion', '35').toInteger(),
+    ndkVersion: '26.1.10909125'
 ]
 
 allprojects {

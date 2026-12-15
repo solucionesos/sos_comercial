@@ -63,7 +63,7 @@ class _VoiceMicButtonState extends State<VoiceMicButton> {
     setState(() => _listening = true);
 
     await _speech.listen(
-      localeId: 'es_CO',
+      listenOptions: SpeechListenOptions(localeId: 'es_CO'),
       onResult: (result) {
         final spoken = result.recognizedWords.trim();
         if (spoken.isEmpty) return;
