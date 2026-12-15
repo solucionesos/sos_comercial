@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/providers/app_providers.dart';
+import '../../../core/update/app_update_service.dart';
 
 class _AdvisorKpis {
   final double salesMonth;
@@ -56,6 +57,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void initState() {
     super.initState();
     Future.microtask(_loadKpis);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final session = ref.read(sessionControllerProvider);
+      AppUpdateService.checkAndPrompt(
+        context,
+        licenseServerUrl: session.licenseServerUrl,
+        fallbackInfo: session.license?.appUpdate,
+      );
+    });
   }
 
   Future<void> _loadKpis() async {
@@ -128,6 +138,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       appBar: AppBar(
         title: Text(session.activeBranding.appTitle),
         actions: [
+          IconButton(
+            tooltip: 'Buscar actualización',
+            onPressed: () {
+              AppUpdateService.checkAndPrompt(
+                context,
+                licenseServerUrl: session.licenseServerUrl,
+                fallbackInfo: session.license?.appUpdate,
+                manualCheck: true,
+              );
+            },
+            icon: const Icon(Icons.system_update_outlined),
+          ),
           IconButton(
             tooltip: 'Cola de sincronización',
             onPressed: () => context.push('/sync'),

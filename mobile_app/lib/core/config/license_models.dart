@@ -111,6 +111,52 @@ class BrandingConfig {
       };
 }
 
+class AppUpdateInfo {
+  final String versionName;
+  final int buildNumber;
+  final int minSupportedBuild;
+  final bool forceUpdate;
+  final String changelog;
+  final String apkUrl;
+  final int fileSize;
+  final String sha256;
+
+  const AppUpdateInfo({
+    required this.versionName,
+    required this.buildNumber,
+    this.minSupportedBuild = 1,
+    this.forceUpdate = false,
+    this.changelog = '',
+    required this.apkUrl,
+    this.fileSize = 0,
+    this.sha256 = '',
+  });
+
+  factory AppUpdateInfo.fromJson(Map<String, dynamic> json) {
+    return AppUpdateInfo(
+      versionName: (json['version_name'] ?? '').toString(),
+      buildNumber: (json['build_number'] as num?)?.toInt() ?? 0,
+      minSupportedBuild: (json['min_supported_build'] as num?)?.toInt() ?? 1,
+      forceUpdate: json['force_update'] == true,
+      changelog: (json['changelog'] ?? '').toString(),
+      apkUrl: (json['apk_url'] ?? json['latest_url'] ?? '').toString(),
+      fileSize: (json['file_size'] as num?)?.toInt() ?? 0,
+      sha256: (json['sha256'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'version_name': versionName,
+        'build_number': buildNumber,
+        'min_supported_build': minSupportedBuild,
+        'force_update': forceUpdate,
+        'changelog': changelog,
+        'apk_url': apkUrl,
+        'file_size': fileSize,
+        'sha256': sha256,
+      };
+}
+
 class LicenseProfile {
   final String companyCode;
   final String companyName;
@@ -124,6 +170,7 @@ class LicenseProfile {
   final BrandingConfig branding;
   final String licenseSignature;
   final String issuedAt;
+  final AppUpdateInfo? appUpdate;
 
   const LicenseProfile({
     required this.companyCode,
@@ -138,6 +185,7 @@ class LicenseProfile {
     required this.branding,
     required this.licenseSignature,
     required this.issuedAt,
+    this.appUpdate,
   });
 
   factory LicenseProfile.fromJson(Map<String, dynamic> json) {
@@ -160,6 +208,9 @@ class LicenseProfile {
       ),
       licenseSignature: (json['license_signature'] ?? '').toString(),
       issuedAt: (json['issued_at'] ?? '').toString(),
+      appUpdate: json['app_update'] is Map
+          ? AppUpdateInfo.fromJson(Map<String, dynamic>.from(json['app_update']))
+          : null,
     );
   }
 
@@ -176,6 +227,7 @@ class LicenseProfile {
         'branding': branding.toJson(),
         'license_signature': licenseSignature,
         'issued_at': issuedAt,
+        if (appUpdate != null) 'app_update': appUpdate!.toJson(),
       };
 }
 
