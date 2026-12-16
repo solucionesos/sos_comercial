@@ -73,8 +73,28 @@ class ResCompany(models.Model):
         help='Si está activo, exige foto en todas las visitas sin importar el concepto.',
     )
 
+    # Modalidad Asesor en Tienda (Venta Asistida)
+    sos_default_store_partner_id = fields.Many2one(
+        'res.partner',
+        string='Cliente Genérico Tienda (Consumidor Final)',
+        help='Cliente asignado por defecto al iniciar una atención en tienda hasta que se identifique al comprador.',
+    )
+    sos_store_allow_discount = fields.Boolean(
+        string='Permitir descuento % en tienda',
+        default=False,
+    )
+    sos_store_max_discount_pct = fields.Float(
+        string='Descuento máximo en tienda (%)',
+        default=10.0,
+    )
+    sos_store_show_other_warehouses = fields.Boolean(
+        string='Consultar stock de otras sedes en tienda',
+        default=True,
+    )
+
     def get_sos_app_config(self):
         self.ensure_one()
+        default_partner = self.sos_default_store_partner_id
         return {
             'require_gps_customer': bool(self.sos_require_gps_customer),
             'require_gps_order': bool(self.sos_require_gps_order),
@@ -85,4 +105,11 @@ class ResCompany(models.Model):
             'require_photo_order': bool(self.sos_require_photo_order),
             'require_photo_payment': bool(self.sos_require_photo_payment),
             'require_photo_visit': bool(self.sos_require_photo_visit),
+            'store': {
+                'default_partner_id': default_partner.id if default_partner else None,
+                'default_partner_name': default_partner.name if default_partner else 'Consumidor Final',
+                'allow_discount': bool(self.sos_store_allow_discount),
+                'max_discount_pct': float(self.sos_store_max_discount_pct or 0.0),
+                'show_other_warehouses': bool(self.sos_store_show_other_warehouses),
+            },
         }

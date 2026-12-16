@@ -8,3 +8,5 @@ access_sos_visit_route_user,sos.visit.route.user,model_sos_visit_route,base.grou
 access_sos_visit_route_manager,sos.visit.route.manager,model_sos_visit_route,sales_team.group_sale_manager,1,1,1,1
 access_sos_visit_route_line_user,sos.visit.route.line.user,model_sos_visit_route_line,base.group_user,1,0,0,0
 access_sos_visit_route_line_manager,sos.visit.route.line.manager,model_sos_visit_route_line,sales_team.group_sale_manager,1,1,1,1
+access_sos_store_session_user,sos.store.session.user,model_sos_store_session,base.group_user,1,1,1,0
+access_sos_store_session_manager,sos.store.session.manager,model_sos_store_session,sales_team.group_sale_manager,1,1,1,1

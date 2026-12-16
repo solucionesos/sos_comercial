@@ -91,6 +91,11 @@ class SaleOrder(models.Model):
     sos_evidence_image = fields.Binary(string='Evidencia Fotográfica (SOS)', attachment=True)
     sos_latitude = fields.Float(string='Latitud GPS Pedido (SOS)', digits=(10, 7))
     sos_longitude = fields.Float(string='Longitud GPS Pedido (SOS)', digits=(10, 7))
+    sos_channel = fields.Selection([
+        ('field', 'Asesor Viajero / Calle'),
+        ('store', 'Asesor en Tienda'),
+    ], string='Canal SOS Comercial', default='field')
+    sos_store_session_id = fields.Many2one('sos.store.session', string='Atención en Tienda', readonly=True)
 
     _sql_constraints = [
         ('sos_order_uuid_unique', 'UNIQUE(sos_client_uuid)', 'Ya existe un pedido creado con este UUID móvil.'),

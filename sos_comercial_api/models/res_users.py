@@ -19,3 +19,8 @@ class ResUsers(models.Model):
         default=0.0,
         help='Meta mensual de recaudo de cartera asignada a este asesor.',
     )
+    sos_advisor_mode = fields.Selection([
+        ('field', 'Asesor Viajero / Calle'),
+        ('store', 'Asesor en Tienda / Piso de Venta'),
+        ('hybrid', 'Híbrido (Calle y Tienda)'),
+    ], string='Modalidad App SOS Comercial', default='field')
