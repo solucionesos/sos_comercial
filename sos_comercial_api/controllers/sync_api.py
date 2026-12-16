@@ -4,6 +4,7 @@ from odoo import fields, http
 from odoo.http import Response, request
 
 from .utils import (
+    get_user_warehouse_scope,
     json_error,
     json_ok,
     parse_iso_utc,
@@ -29,15 +30,20 @@ class SosComercialSyncController(http.Controller):
         updated_since = parse_iso_utc(kw.get('updated_since'))
 
         domain = [('sale_ok', '=', True)]
+        scope = get_user_warehouse_scope(env, request.sos_user)
+        extra_ctx = {}
         if updated_since:
             domain.append(('write_date', '>=', fields.Datetime.to_string(updated_since)))
-            ctx_model = env['product.product'].with_context(active_test=False)
-        else:
-            ctx_model = env['product.product']
+            extra_ctx['active_test'] = False
+        if scope['restricted'] and scope['location_ids']:
+            extra_ctx['location'] = scope['location_ids']
+
+        ctx_model = env['product.product'].with_context(**extra_ctx) if extra_ctx else env['product.product']
 
         total = ctx_model.search_count(domain)
         products = ctx_model.search(domain, limit=limit, offset=offset, order='id asc')
 
+        no_stock_access = scope['restricted'] and not scope['location_ids']
         items = []
         for p in products:
             taxes = [
@@ -45,6 +51,7 @@ class SosComercialSyncController(http.Controller):
                 for t in p.taxes_id
                 if not t.company_id or t.company_id == request.sos_user.company_id
             ]
+            qty_avail = 0.0 if no_stock_access else float(getattr(p, 'qty_available', 0.0) or 0.0)
             items.append({
                 'id': p.id,
                 'product_tmpl_id': p.product_tmpl_id.id,
@@ -52,7 +59,7 @@ class SosComercialSyncController(http.Controller):
                 'default_code': p.default_code or '',
                 'barcode': p.barcode or '',
                 'list_price': float(p.list_price or 0.0),
-                'qty_available': float(getattr(p, 'qty_available', 0.0) or 0.0),
+                'qty_available': qty_avail,
                 'uom_name': p.uom_id.name if p.uom_id else 'Und',
                 'category_id': p.categ_id.id if p.categ_id else None,
                 'category_name': p.categ_id.complete_name if p.categ_id else 'General',
@@ -70,6 +77,8 @@ class SosComercialSyncController(http.Controller):
                 'limit': limit,
                 'offset': offset,
                 'has_more': (offset + len(items)) < total,
+                'warehouse_restricted': scope['restricted'],
+                'warehouses': [{'id': w.id, 'name': w.name} for w in scope['warehouses']],
                 'server_time': to_iso_utc(fields.Datetime.now()),
             },
         )

@@ -2,6 +2,7 @@ from odoo import Command, fields, http
 from odoo.http import request
 
 from .utils import (
+    get_user_warehouse_scope,
     json_error,
     json_ok,
     parse_iso_utc,
@@ -107,6 +108,24 @@ class SosComercialTransactionsController(http.Controller):
             'order_line': order_lines,
             'sos_client_uuid': client_uuid,
         }
+        scope = get_user_warehouse_scope(env, request.sos_user)
+        allowed_whs = scope['warehouses']
+        if scope['restricted'] and not allowed_whs:
+            return json_error(
+                'NO_WAREHOUSE_ACCESS',
+                'El usuario no tiene permisos sobre ningún almacén de la compañía.',
+                status=403,
+            )
+        if allowed_whs:
+            requested_wh = body.get('warehouse_id')
+            default_wh = getattr(request.sos_user, 'property_warehouse_id', False)
+            if requested_wh and int(requested_wh) in allowed_whs.ids:
+                vals['warehouse_id'] = int(requested_wh)
+            elif default_wh and default_wh.id in allowed_whs.ids:
+                vals['warehouse_id'] = default_wh.id
+            else:
+                vals['warehouse_id'] = allowed_whs[0].id
+
         if body.get('pricelist_id'):
             vals['pricelist_id'] = int(body['pricelist_id'])
         if body.get('note'):
