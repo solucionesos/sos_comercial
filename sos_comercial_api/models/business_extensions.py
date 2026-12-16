@@ -88,6 +88,9 @@ class SaleOrder(models.Model):
 
     sos_client_uuid = fields.Char(string='UUID Móvil SOS', copy=False, index=True)
     sos_signature_image = fields.Binary(string='Firma Digital del Cliente (SOS)', attachment=True)
+    sos_evidence_image = fields.Binary(string='Evidencia Fotográfica (SOS)', attachment=True)
+    sos_latitude = fields.Float(string='Latitud GPS Pedido (SOS)', digits=(10, 7))
+    sos_longitude = fields.Float(string='Longitud GPS Pedido (SOS)', digits=(10, 7))
 
     _sql_constraints = [
         ('sos_order_uuid_unique', 'UNIQUE(sos_client_uuid)', 'Ya existe un pedido creado con este UUID móvil.'),

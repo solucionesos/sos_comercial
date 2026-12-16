@@ -132,6 +132,12 @@ class SosComercialTransactionsController(http.Controller):
             vals['note'] = str(body['note'])
         if body.get('signature_base64'):
             vals['sos_signature_image'] = body['signature_base64']
+        if body.get('evidence_base64'):
+            vals['sos_evidence_image'] = body['evidence_base64']
+        if body.get('latitude') is not None:
+            vals['sos_latitude'] = float(body['latitude'])
+        if body.get('longitude') is not None:
+            vals['sos_longitude'] = float(body['longitude'])
 
         sale_order = env['sale.order'].create(vals)
         if request.sos_user.company_id.sos_auto_confirm_orders:
