@@ -3,6 +3,7 @@ import json
 import logging
 from datetime import datetime, timezone
 
+from odoo.exceptions import AccessError
 from odoo.http import Response, request
 
 _logger = logging.getLogger(__name__)
@@ -138,3 +139,53 @@ def require_api_token(func):
             )
 
     return wrapper
+
+
+def get_user_warehouse_scope(env, user):
+    """Determina almacenes y ubicaciones internas permitidos según ir.rule del usuario.
+
+    Respeta reglas de registro en `stock.warehouse` (ej. [('id', 'in', [5])])
+    y/o en `stock.location` ejecutando búsquedas sin sudo() en el entorno del usuario.
+    """
+    company_id = user.company_id.id
+    all_company_warehouses = env['stock.warehouse'].sudo().search([('company_id', '=', company_id)])
+    try:
+        allowed_warehouses = env['stock.warehouse'].search([('company_id', '=', company_id)])
+    except AccessError:
+        allowed_warehouses = env['stock.warehouse'].browse()
+
+    warehouse_restricted = bool(all_company_warehouses) and (
+        len(allowed_warehouses) < len(all_company_warehouses)
+    )
+
+    loc_domain = [
+        ('usage', '=', 'internal'),
+        '|', ('company_id', '=', False), ('company_id', '=', company_id),
+    ]
+    if allowed_warehouses:
+        wh_root_loc_ids = allowed_warehouses.sudo().mapped('lot_stock_id').ids
+        if wh_root_loc_ids:
+            loc_domain.append(('id', 'child_of', wh_root_loc_ids))
+
+    all_internal_locs = env['stock.location'].sudo().search([
+        ('usage', '=', 'internal'),
+        '|', ('company_id', '=', False), ('company_id', '=', company_id),
+    ])
+    try:
+        allowed_locations = env['stock.location'].search(loc_domain)
+    except AccessError:
+        allowed_locations = env['stock.location'].browse()
+
+    location_restricted = bool(all_internal_locs) and (
+        len(allowed_locations) < len(all_internal_locs)
+    )
+
+    allowed_location_ids = allowed_locations.ids
+    if not allowed_location_ids and allowed_warehouses:
+        allowed_location_ids = allowed_warehouses.sudo().mapped('lot_stock_id').ids
+
+    return {
+        'warehouses': allowed_warehouses,
+        'location_ids': allowed_location_ids,
+        'restricted': warehouse_restricted or location_restricted,
+    }
