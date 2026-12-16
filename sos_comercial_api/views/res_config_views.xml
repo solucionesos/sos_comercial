@@ -19,6 +19,23 @@
                             <field name="sos_google_maps_api_key" password="True"/>
                         </group>
                     </group>
+                    <group string="Políticas de Obligatoriedad en App Móvil">
+                        <group string="Ubicación GPS">
+                            <field name="sos_require_gps_customer"/>
+                            <field name="sos_require_gps_order"/>
+                            <field name="sos_require_gps_visit"/>
+                        </group>
+                        <group string="Firma Digital">
+                            <field name="sos_require_signature_order"/>
+                            <field name="sos_require_signature_payment"/>
+                            <field name="sos_require_signature_visit"/>
+                        </group>
+                        <group string="Evidencia Fotográfica">
+                            <field name="sos_require_photo_order"/>
+                            <field name="sos_require_photo_payment"/>
+                            <field name="sos_require_photo_visit"/>
+                        </group>
+                    </group>
                 </page>
             </xpath>
         </field>

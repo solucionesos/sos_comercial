@@ -88,6 +88,7 @@ class SosComercialAuthController(http.Controller):
                 'currency_symbol': currency.symbol or '$',
                 'currency_name': currency.name or 'COP',
             },
+            'app_config': company.get_sos_app_config(),
             'server_info': {
                 'odoo_version': ODOO_VERSION,
                 'api_version': API_VERSION,
@@ -116,6 +117,7 @@ class SosComercialAuthController(http.Controller):
                 'currency_symbol': currency.symbol or '$',
                 'currency_name': currency.name or 'COP',
             },
+            'app_config': company.get_sos_app_config(),
             'token_expires_at': to_iso_utc(request.sos_token.expires_at),
             'server_info': {
                 'odoo_version': ODOO_VERSION,
