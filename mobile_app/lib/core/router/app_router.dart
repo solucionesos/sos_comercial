@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -18,12 +19,28 @@ import '../../features/visits/presentation/visit_flow_screen.dart';
 import '../database/app_database.dart';
 import '../providers/app_providers.dart';
 
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void trigger() => notifyListeners();
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final session = ref.watch(sessionControllerProvider);
+  final refreshNotifier = _RouterRefreshNotifier();
+  ref.listen<SessionState>(sessionControllerProvider, (prev, next) {
+    final authChanged = prev?.isAuthenticated != next.isAuthenticated ||
+        prev?.initialized != next.initialized ||
+        prev?.user?.advisorMode != next.user?.advisorMode ||
+        prev?.license?.modules.storeAssistant != next.license?.modules.storeAssistant;
+    if (authChanged) {
+      refreshNotifier.trigger();
+    }
+  });
+  ref.onDispose(refreshNotifier.dispose);
 
   return GoRouter(
     initialLocation: '/login',
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
+      final session = ref.read(sessionControllerProvider);
       if (!session.initialized) return null;
 
       final loc = state.matchedLocation;

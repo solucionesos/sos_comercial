@@ -148,10 +148,17 @@ class SessionController extends StateNotifier<SessionState> {
           await _storage.saveSession(accessToken: token, user: updatedUser);
         }
         if (updatedPolicy != null || updatedUser != null) {
-          state = state.copyWith(
-            appPolicy: updatedPolicy ?? state.appPolicy,
-            user: updatedUser ?? state.user,
-          );
+          final policyChanged = updatedPolicy != null &&
+              updatedPolicy.toJson().toString() != state.appPolicy.toJson().toString();
+          final userChanged = updatedUser != null &&
+              (state.user == null ||
+                  updatedUser.toJson().toString() != state.user!.toJson().toString());
+          if (policyChanged || userChanged) {
+            state = state.copyWith(
+              appPolicy: updatedPolicy ?? state.appPolicy,
+              user: updatedUser ?? state.user,
+            );
+          }
         }
       }
     } catch (_) {
