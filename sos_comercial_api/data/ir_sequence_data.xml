@@ -8,5 +8,12 @@
             <field name="padding">5</field>
             <field name="company_id" eval="False"/>
         </record>
+        <record id="seq_sos_store_session" model="ir.sequence">
+            <field name="name">Secuencia Atenciones en Tienda SOS</field>
+            <field name="code">sos.store.session</field>
+            <field name="prefix">ATN/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
     </data>
 </odoo>

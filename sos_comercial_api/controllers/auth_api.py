@@ -87,6 +87,7 @@ class SosComercialAuthController(http.Controller):
                 'company_name': company.name,
                 'currency_symbol': currency.symbol or '$',
                 'currency_name': currency.name or 'COP',
+                'advisor_mode': user.sos_advisor_mode or 'field',
             },
             'app_config': company.get_sos_app_config(),
             'server_info': {
@@ -116,6 +117,7 @@ class SosComercialAuthController(http.Controller):
                 'company_name': company.name,
                 'currency_symbol': currency.symbol or '$',
                 'currency_name': currency.name or 'COP',
+                'advisor_mode': user.sos_advisor_mode or 'field',
             },
             'app_config': company.get_sos_app_config(),
             'token_expires_at': to_iso_utc(request.sos_token.expires_at),

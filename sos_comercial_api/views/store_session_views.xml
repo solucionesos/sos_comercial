@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_sos_store_session_tree" model="ir.ui.view">
+        <field name="name">sos.store.session.tree</field>
+        <field name="model">sos.store.session</field>
+        <field name="arch" type="xml">
+            <tree string="Atenciones en Tienda" decoration-success="state == 'sent_to_cashier'" decoration-muted="state == 'abandoned'">
+                <field name="name"/>
+                <field name="started_at"/>
+                <field name="user_id"/>
+                <field name="warehouse_id"/>
+                <field name="partner_id"/>
+                <field name="customer_label"/>
+                <field name="duration_minutes" string="Duración (min)"/>
+                <field name="sale_order_id"/>
+                <field name="amount_total" sum="Total"/>
+                <field name="state" widget="badge" decoration-success="state == 'sent_to_cashier'" decoration-warning="state == 'abandoned'"/>
+                <field name="abandon_reason"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_sos_store_session_form" model="ir.ui.view">
+        <field name="name">sos.store.session.form</field>
+        <field name="model">sos.store.session</field>
+        <field name="arch" type="xml">
+            <form string="Atención en Tienda">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group string="Atención">
+                            <field name="user_id"/>
+                            <field name="warehouse_id"/>
+                            <field name="partner_id"/>
+                            <field name="customer_label"/>
+                        </group>
+                        <group string="Tiempos y Resultado">
+                            <field name="started_at"/>
+                            <field name="ended_at"/>
+                            <field name="duration_minutes"/>
+                            <field name="sale_order_id"/>
+                            <field name="amount_total"/>
+                            <field name="abandon_reason" attrs="{'invisible': [('state', '!=', 'abandoned')]}"/>
+                        </group>
+                    </group>
+                    <group string="Observaciones">
+                        <field name="notes" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_sos_store_session" model="ir.actions.act_window">
+        <field name="name">Atenciones en Tienda</field>
+        <field name="res_model">sos.store.session</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_sos_store_session"
+              name="Atenciones en Tienda"
+              parent="menu_sos_comercial_root"
+              action="action_sos_store_session"
+              sequence="18"/>
+</odoo>
