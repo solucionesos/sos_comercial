@@ -35,6 +35,7 @@ class ModuleFlags {
   final bool orders;
   final bool paymentsPortfolio;
   final bool whatsappReceipts;
+  final bool storeAssistant;
 
   const ModuleFlags({
     this.catalog = true,
@@ -47,6 +48,7 @@ class ModuleFlags {
     this.orders = true,
     this.paymentsPortfolio = false,
     this.whatsappReceipts = true,
+    this.storeAssistant = false,
   });
 
   factory ModuleFlags.fromJson(Map<String, dynamic>? json) {
@@ -63,6 +65,7 @@ class ModuleFlags {
       paymentsPortfolio: map['payments_portfolio'] == true,
       whatsappReceipts:
           map.containsKey('whatsapp_receipts') ? map['whatsapp_receipts'] == true : true,
+      storeAssistant: map['store_assistant'] == true,
     );
   }
 
@@ -77,6 +80,7 @@ class ModuleFlags {
         'orders': orders,
         'payments_portfolio': paymentsPortfolio,
         'whatsapp_receipts': whatsappReceipts,
+        'store_assistant': storeAssistant,
       };
 }
 
@@ -239,6 +243,7 @@ class SessionUser {
   final String companyName;
   final String currencySymbol;
   final String currencyName;
+  final String advisorMode; // 'field' | 'store' | 'hybrid'
 
   const SessionUser({
     required this.id,
@@ -248,6 +253,7 @@ class SessionUser {
     required this.companyName,
     required this.currencySymbol,
     required this.currencyName,
+    this.advisorMode = 'field',
   });
 
   factory SessionUser.fromJson(Map<String, dynamic> json) {
@@ -259,6 +265,7 @@ class SessionUser {
       companyName: (json['company_name'] ?? '').toString(),
       currencySymbol: (json['currency_symbol'] ?? '\$').toString(),
       currencyName: (json['currency_name'] ?? 'COP').toString(),
+      advisorMode: (json['advisor_mode'] ?? 'field').toString(),
     );
   }
 
@@ -270,6 +277,44 @@ class SessionUser {
         'company_name': companyName,
         'currency_symbol': currencySymbol,
         'currency_name': currencyName,
+        'advisor_mode': advisorMode,
+      };
+}
+
+class StorePolicyConfig {
+  final int? defaultPartnerId;
+  final String defaultPartnerName;
+  final bool allowDiscount;
+  final double maxDiscountPct;
+  final bool showOtherWarehouses;
+
+  const StorePolicyConfig({
+    this.defaultPartnerId,
+    this.defaultPartnerName = 'Consumidor Final',
+    this.allowDiscount = false,
+    this.maxDiscountPct = 10.0,
+    this.showOtherWarehouses = true,
+  });
+
+  factory StorePolicyConfig.fromJson(Map<String, dynamic>? json) {
+    final map = json ?? const {};
+    return StorePolicyConfig(
+      defaultPartnerId: (map['default_partner_id'] as num?)?.toInt(),
+      defaultPartnerName: (map['default_partner_name'] ?? 'Consumidor Final').toString(),
+      allowDiscount: map['allow_discount'] == true,
+      maxDiscountPct: (map['max_discount_pct'] as num?)?.toDouble() ?? 10.0,
+      showOtherWarehouses: map.containsKey('show_other_warehouses')
+          ? map['show_other_warehouses'] == true
+          : true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'default_partner_id': defaultPartnerId,
+        'default_partner_name': defaultPartnerName,
+        'allow_discount': allowDiscount,
+        'max_discount_pct': maxDiscountPct,
+        'show_other_warehouses': showOtherWarehouses,
       };
 }
 
@@ -283,6 +328,7 @@ class AppPolicyConfig {
   final bool requirePhotoOrder;
   final bool requirePhotoPayment;
   final bool requirePhotoVisit;
+  final StorePolicyConfig store;
 
   const AppPolicyConfig({
     this.requireGpsCustomer = false,
@@ -294,6 +340,7 @@ class AppPolicyConfig {
     this.requirePhotoOrder = false,
     this.requirePhotoPayment = false,
     this.requirePhotoVisit = false,
+    this.store = const StorePolicyConfig(),
   });
 
   factory AppPolicyConfig.fromJson(Map<String, dynamic>? json) {
@@ -310,6 +357,9 @@ class AppPolicyConfig {
       requirePhotoOrder: map['require_photo_order'] == true,
       requirePhotoPayment: map['require_photo_payment'] == true,
       requirePhotoVisit: map['require_photo_visit'] == true,
+      store: StorePolicyConfig.fromJson(
+        map['store'] is Map ? Map<String, dynamic>.from(map['store']) : null,
+      ),
     );
   }
 
@@ -323,5 +373,6 @@ class AppPolicyConfig {
         'require_photo_order': requirePhotoOrder,
         'require_photo_payment': requirePhotoPayment,
         'require_photo_visit': requirePhotoVisit,
+        'store': store.toJson(),
       };
 }

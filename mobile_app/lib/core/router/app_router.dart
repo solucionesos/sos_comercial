@@ -10,6 +10,9 @@ import '../../features/orders/presentation/order_history_screen.dart';
 import '../../features/orders/presentation/order_screen.dart';
 import '../../features/payments/presentation/payment_screen.dart';
 import '../../features/routes/presentation/route_screen.dart';
+import '../../features/store_assistant/presentation/store_cart_screen.dart';
+import '../../features/store_assistant/presentation/store_home_screen.dart';
+import '../../features/store_assistant/presentation/store_order_ticket_screen.dart';
 import '../../features/sync/presentation/outbox_screen.dart';
 import '../../features/visits/presentation/visit_flow_screen.dart';
 import '../database/app_database.dart';
@@ -29,20 +32,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (!isAuth && loc != '/login') {
         return '/login';
       }
+      final mods = session.license?.modules;
+      final storeEnabled = mods?.storeAssistant == true;
+      final isStoreOnly = storeEnabled && session.user?.advisorMode == 'store';
+      final defaultHome = isStoreOnly ? '/store' : '/dashboard';
+
       if (isAuth && loc == '/login') {
-        return '/dashboard';
+        return defaultHome;
       }
 
       // Guardias estrictas por módulos contratados en la licencia
-      final mods = session.license?.modules;
       if (isAuth && mods != null) {
-        if (loc.startsWith('/catalog') && !mods.catalog) return '/dashboard';
+        if (loc.startsWith('/store') && !storeEnabled) return '/dashboard';
+        if (loc == '/dashboard' && isStoreOnly) return '/store';
+        if (loc.startsWith('/catalog') && !mods.catalog) return defaultHome;
         if (loc == '/customers/create' && !mods.createCustomers) return '/customers';
-        if (loc.startsWith('/customers') && !mods.customers) return '/dashboard';
-        if (loc.startsWith('/visit-flow') && !mods.visitsGps) return '/dashboard';
-        if (loc.startsWith('/routes') && !mods.routes) return '/dashboard';
-        if (loc.startsWith('/orders') && !mods.orders) return '/dashboard';
-        if (loc.startsWith('/payments') && !mods.paymentsPortfolio) return '/dashboard';
+        if (loc.startsWith('/customers') && !mods.customers) return defaultHome;
+        if (loc.startsWith('/visit-flow') && !mods.visitsGps) return defaultHome;
+        if (loc.startsWith('/routes') && !mods.routes) return defaultHome;
+        if (loc.startsWith('/orders') && !mods.orders) return defaultHome;
+        if (loc.startsWith('/payments') && !mods.paymentsPortfolio) return defaultHome;
       }
       return null;
     },
@@ -108,6 +117,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final customer = state.extra as Customer;
           return PaymentScreen(customer: customer);
+        },
+      ),
+      GoRoute(
+        path: '/store',
+        builder: (context, state) => const StoreHomeScreen(),
+      ),
+      GoRoute(
+        path: '/store/cart/:uuid',
+        builder: (context, state) {
+          final uuid = state.pathParameters['uuid'] ?? '';
+          return StoreCartScreen(cartUuid: uuid);
+        },
+      ),
+      GoRoute(
+        path: '/store/ticket',
+        builder: (context, state) {
+          final args = state.extra as StoreOrderTicketArgs;
+          return StoreOrderTicketScreen(args: args);
         },
       ),
     ],

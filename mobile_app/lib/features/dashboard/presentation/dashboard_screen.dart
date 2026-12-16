@@ -142,6 +142,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       appBar: AppBar(
         title: Text(session.activeBranding.appTitle),
         actions: [
+          if (modules?.storeAssistant == true &&
+              (user?.advisorMode == 'hybrid' || user?.advisorMode == 'store'))
+            IconButton(
+              tooltip: 'Cambiar a Modo Tienda',
+              onPressed: () => context.go('/store'),
+              icon: const Icon(Icons.storefront_rounded),
+            ),
           IconButton(
             tooltip: 'Buscar actualización',
             onPressed: () {

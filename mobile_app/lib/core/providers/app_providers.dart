@@ -133,12 +133,25 @@ class SessionController extends StateNotifier<SessionState> {
       );
       if (resp.data is Map) {
         final data = Map<String, dynamic>.from(resp.data as Map);
+        AppPolicyConfig? updatedPolicy;
+        SessionUser? updatedUser;
         if (data['app_config'] is Map) {
-          final policy = AppPolicyConfig.fromJson(
+          updatedPolicy = AppPolicyConfig.fromJson(
             Map<String, dynamic>.from(data['app_config'] as Map),
           );
-          await _storage.saveAppPolicyConfig(policy);
-          state = state.copyWith(appPolicy: policy);
+          await _storage.saveAppPolicyConfig(updatedPolicy);
+        }
+        if (data['user'] is Map) {
+          updatedUser = SessionUser.fromJson(
+            Map<String, dynamic>.from(data['user'] as Map),
+          );
+          await _storage.saveSession(accessToken: token, user: updatedUser);
+        }
+        if (updatedPolicy != null || updatedUser != null) {
+          state = state.copyWith(
+            appPolicy: updatedPolicy ?? state.appPolicy,
+            user: updatedUser ?? state.user,
+          );
         }
       }
     } catch (_) {

@@ -112,6 +112,46 @@ class SosComercialSyncController(http.Controller):
         )
 
     @http.route(
+        '/api/v2/sos-comercial/catalog/<int:product_id>/stock-by-warehouse',
+        type='http',
+        auth='public',
+        methods=['GET'],
+        csrf=False,
+    )
+    @require_api_token
+    def get_stock_by_warehouse(self, product_id, **kw):
+        """Consulta disponibilidad de un producto en todas las sedes/almacenes de la compañía."""
+        env = request.sos_env
+        company = request.sos_user.company_id
+        if not company.sos_store_show_other_warehouses:
+            return json_error('FORBIDDEN', 'Consulta de otras sedes deshabilitada.', status=403)
+
+        product = env['product.product'].sudo().browse(product_id)
+        if not product.exists():
+            return json_error('NOT_FOUND', 'Producto no encontrado.', status=404)
+
+        warehouses = env['stock.warehouse'].sudo().search([('company_id', '=', company.id)], order='id asc')
+        result = []
+        for wh in warehouses:
+            loc_id = wh.lot_stock_id.id if wh.lot_stock_id else False
+            qty = float(product.with_context(location=loc_id).qty_available or 0.0) if loc_id else 0.0
+            result.append({
+                'warehouse_id': wh.id,
+                'warehouse_name': wh.name,
+                'warehouse_code': wh.code or '',
+                'qty_available': qty,
+            })
+
+        return json_ok(
+            data={
+                'product_id': product.id,
+                'product_name': product.display_name or product.name,
+                'warehouses': result,
+            },
+            meta={'server_time': to_iso_utc(fields.Datetime.now())},
+        )
+
+    @http.route(
         '/api/v2/sos-comercial/pricelists',
         type='http',
         auth='public',

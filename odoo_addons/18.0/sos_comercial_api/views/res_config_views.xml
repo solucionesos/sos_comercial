@@ -36,6 +36,16 @@
                             <field name="sos_require_photo_visit"/>
                         </group>
                     </group>
+                    <group string="Modalidad Asesor en Tienda (Venta Asistida)">
+                        <group>
+                            <field name="sos_default_store_partner_id"/>
+                            <field name="sos_store_show_other_warehouses"/>
+                        </group>
+                        <group>
+                            <field name="sos_store_allow_discount"/>
+                            <field name="sos_store_max_discount_pct" invisible="not sos_store_allow_discount"/>
+                        </group>
+                    </group>
                 </page>
             </xpath>
         </field>
@@ -48,6 +58,7 @@
         <field name="arch" type="xml">
             <xpath expr="//page[@name='preferences']//group" position="inside">
                 <group string="SOS Comercial">
+                    <field name="sos_advisor_mode"/>
                     <field name="sos_map_color" widget="color"/>
                     <field name="sos_monthly_sales_target"/>
                     <field name="sos_monthly_collection_target"/>

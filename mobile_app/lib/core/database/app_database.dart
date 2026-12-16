@@ -153,6 +153,37 @@ class SyncMetadata extends Table {
   Set<Column> get primaryKey => {entityKey};
 }
 
+class StoreCarts extends Table {
+  TextColumn get localUuid => text()();
+  TextColumn get label => text()();
+  IntColumn get partnerId => integer().nullable()();
+  TextColumn get partnerName => text().withDefault(const Constant('Consumidor Final'))();
+  DateTimeColumn get startedAt => dateTime().withDefault(currentDateAndTime)();
+  // 'active' | 'sent' | 'abandoned'
+  TextColumn get status => text().withDefault(const Constant('active'))();
+  TextColumn get odooOrderName => text().nullable()();
+  IntColumn get odooOrderId => integer().nullable()();
+  RealColumn get totalAmount => real().withDefault(const Constant(0.0))();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {localUuid};
+}
+
+class StoreCartLines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get cartUuid => text()();
+  IntColumn get productId => integer()();
+  TextColumn get productName => text()();
+  TextColumn get defaultCode => text().withDefault(const Constant(''))();
+  TextColumn get barcode => text().withDefault(const Constant(''))();
+  RealColumn get quantity => real().withDefault(const Constant(1.0))();
+  RealColumn get unitPrice => real().withDefault(const Constant(0.0))();
+  RealColumn get discount => real().withDefault(const Constant(0.0))();
+  RealColumn get taxPercent => real().withDefault(const Constant(0.0))();
+}
+
 @DriftDatabase(
   tables: [
     Products,
@@ -165,13 +196,15 @@ class SyncMetadata extends Table {
     OrderHistory,
     OutboxQueue,
     SyncMetadata,
+    StoreCarts,
+    StoreCartLines,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -182,6 +215,10 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 3) {
             await m.createTable(orderHistory);
+          }
+          if (from < 4) {
+            await m.createTable(storeCarts);
+            await m.createTable(storeCartLines);
           }
         },
       );
@@ -197,6 +234,8 @@ class AppDatabase extends _$AppDatabase {
       await delete(routeStops).go();
       await delete(orderHistory).go();
       await delete(syncMetadata).go();
+      await delete(storeCartLines).go();
+      await delete(storeCarts).go();
     });
   }
 

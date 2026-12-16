@@ -15,6 +15,7 @@
         'views/visit_map_templates.xml',
         'views/visit_views.xml',
         'views/visit_route_views.xml',
+        'views/store_session_views.xml',
     ],
     'installable': True,
     'application': True,
