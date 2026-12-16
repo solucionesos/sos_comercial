@@ -56,7 +56,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(_loadKpis);
+    Future.microtask(() {
+      _loadKpis();
+      ref.read(sessionControllerProvider.notifier).refreshAppPolicy();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final session = ref.read(sessionControllerProvider);
@@ -102,6 +105,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             accessToken: session.accessToken!,
           );
       await _loadKpis();
+      await ref.read(sessionControllerProvider.notifier).refreshAppPolicy();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

@@ -133,7 +133,10 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
   Future<void> _saveVisit(VisitConcept concept) async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    if (_lat == null || _lon == null) {
+    final sessionState = ref.read(sessionControllerProvider);
+    final policy = sessionState.appPolicy;
+
+    if (policy.requireGpsVisit && (_lat == null || _lon == null)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Capture primero la ubicación GPS de la visita.'),
@@ -158,11 +161,22 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
       return;
     }
 
-    final allowPhotos = ref.read(sessionControllerProvider).license?.modules.visitPhotos == true;
-    if (allowPhotos && concept.requiresPhoto && _photoBase64 == null) {
+    final allowPhotos = sessionState.license?.modules.visitPhotos == true;
+    final photoRequired = policy.requirePhotoVisit || concept.requiresPhoto;
+    if (allowPhotos && photoRequired && _photoBase64 == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Este concepto exige tomar una foto de evidencia.'),
+          content: Text('Debe tomar una foto de evidencia para finalizar la visita.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (policy.requireSignatureVisit && _signature == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debe capturar la firma digital del cliente para finalizar la visita.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -386,7 +400,7 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              selected.requiresPhoto
+                              (selected.requiresPhoto || session.appPolicy.requirePhotoVisit)
                                   ? 'Evidencia Fotográfica *'
                                   : 'Evidencia Fotográfica (opcional)',
                               style: const TextStyle(fontWeight: FontWeight.bold),
@@ -418,9 +432,11 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
-                            'Firma Digital del Cliente (opcional)',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                          Text(
+                            session.appPolicy.requireSignatureVisit
+                                ? 'Firma Digital del Cliente (obligatorio) *'
+                                : 'Firma Digital del Cliente (opcional)',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           if (_signature != null) ...[
@@ -459,9 +475,11 @@ class _VisitFlowScreenState extends ConsumerState<VisitFlowScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
-                            'Ubicación GPS (Obligatorio)',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                          Text(
+                            session.appPolicy.requireGpsVisit
+                                ? 'Ubicación GPS (Obligatorio) *'
+                                : 'Ubicación GPS (opcional)',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
                           Text(

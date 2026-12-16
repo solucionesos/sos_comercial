@@ -42,6 +42,7 @@ class SessionState {
   final LicenseProfile? license;
   final String? accessToken;
   final SessionUser? user;
+  final AppPolicyConfig appPolicy;
   final String? errorMessage;
 
   const SessionState({
@@ -51,6 +52,7 @@ class SessionState {
     this.license,
     this.accessToken,
     this.user,
+    this.appPolicy = const AppPolicyConfig(),
     this.errorMessage,
   });
 
@@ -72,6 +74,7 @@ class SessionState {
     String? accessToken,
     bool clearAuth = false,
     SessionUser? user,
+    AppPolicyConfig? appPolicy,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -82,6 +85,7 @@ class SessionState {
       license: clearLicense ? null : (license ?? this.license),
       accessToken: clearAuth ? null : (accessToken ?? this.accessToken),
       user: clearAuth ? null : (user ?? this.user),
+      appPolicy: clearAuth ? const AppPolicyConfig() : (appPolicy ?? this.appPolicy),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
@@ -103,6 +107,7 @@ class SessionController extends StateNotifier<SessionState> {
     final license = await _storage.readLicenseProfile();
     final token = await _storage.readAccessToken();
     final user = await _storage.readSessionUser();
+    final policy = await _storage.readAppPolicyConfig();
 
     state = state.copyWith(
       initialized: true,
@@ -110,8 +115,35 @@ class SessionController extends StateNotifier<SessionState> {
       license: license,
       accessToken: token,
       user: user,
+      appPolicy: policy,
       clearError: true,
     );
+  }
+
+  Future<void> refreshAppPolicy() async {
+    final lic = state.license;
+    final token = state.accessToken;
+    if (lic == null || token == null || token.isEmpty) return;
+    try {
+      final resp = await _api.getOdoo(
+        odooBaseUrl: lic.odoo.baseUrl,
+        database: lic.odoo.database,
+        accessToken: token,
+        path: '/api/v2/sos-comercial/auth/me',
+      );
+      if (resp.data is Map) {
+        final data = Map<String, dynamic>.from(resp.data as Map);
+        if (data['app_config'] is Map) {
+          final policy = AppPolicyConfig.fromJson(
+            Map<String, dynamic>.from(data['app_config'] as Map),
+          );
+          await _storage.saveAppPolicyConfig(policy);
+          state = state.copyWith(appPolicy: policy);
+        }
+      }
+    } catch (_) {
+      // Modo offline: conserva la última política guardada
+    }
   }
 
   Future<bool> resolveCompanyCode({
@@ -177,11 +209,13 @@ class SessionController extends StateNotifier<SessionState> {
         accessToken: result.accessToken,
         user: result.user,
       );
+      await _storage.saveAppPolicyConfig(result.appPolicy);
 
       state = state.copyWith(
         isLoading: false,
         accessToken: result.accessToken,
         user: result.user,
+        appPolicy: result.appPolicy,
         clearError: true,
       );
 

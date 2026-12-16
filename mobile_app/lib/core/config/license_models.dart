@@ -272,3 +272,56 @@ class SessionUser {
         'currency_name': currencyName,
       };
 }
+
+class AppPolicyConfig {
+  final bool requireGpsCustomer;
+  final bool requireGpsOrder;
+  final bool requireGpsVisit;
+  final bool requireSignatureOrder;
+  final bool requireSignaturePayment;
+  final bool requireSignatureVisit;
+  final bool requirePhotoOrder;
+  final bool requirePhotoPayment;
+  final bool requirePhotoVisit;
+
+  const AppPolicyConfig({
+    this.requireGpsCustomer = false,
+    this.requireGpsOrder = false,
+    this.requireGpsVisit = true,
+    this.requireSignatureOrder = false,
+    this.requireSignaturePayment = false,
+    this.requireSignatureVisit = false,
+    this.requirePhotoOrder = false,
+    this.requirePhotoPayment = false,
+    this.requirePhotoVisit = false,
+  });
+
+  factory AppPolicyConfig.fromJson(Map<String, dynamic>? json) {
+    final map = json ?? const {};
+    return AppPolicyConfig(
+      requireGpsCustomer: map['require_gps_customer'] == true,
+      requireGpsOrder: map['require_gps_order'] == true,
+      requireGpsVisit: map.containsKey('require_gps_visit')
+          ? map['require_gps_visit'] == true
+          : true,
+      requireSignatureOrder: map['require_signature_order'] == true,
+      requireSignaturePayment: map['require_signature_payment'] == true,
+      requireSignatureVisit: map['require_signature_visit'] == true,
+      requirePhotoOrder: map['require_photo_order'] == true,
+      requirePhotoPayment: map['require_photo_payment'] == true,
+      requirePhotoVisit: map['require_photo_visit'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'require_gps_customer': requireGpsCustomer,
+        'require_gps_order': requireGpsOrder,
+        'require_gps_visit': requireGpsVisit,
+        'require_signature_order': requireSignatureOrder,
+        'require_signature_payment': requireSignaturePayment,
+        'require_signature_visit': requireSignatureVisit,
+        'require_photo_order': requirePhotoOrder,
+        'require_photo_payment': requirePhotoPayment,
+        'require_photo_visit': requirePhotoVisit,
+      };
+}

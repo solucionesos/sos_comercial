@@ -33,3 +33,56 @@ class ResCompany(models.Model):
         string='Google Maps Geocoding API Key (opcional)',
         help='Si se configura, la geocodificación de direcciones usará Google Maps; si está vacía, usará OpenStreetMap (Nominatim) sin costo.',
     )
+
+    # Políticas de obligatoriedad en la App Móvil
+    sos_require_gps_customer = fields.Boolean(
+        string='GPS obligatorio al crear cliente',
+        default=False,
+    )
+    sos_require_gps_order = fields.Boolean(
+        string='GPS obligatorio al montar pedido',
+        default=False,
+    )
+    sos_require_gps_visit = fields.Boolean(
+        string='GPS obligatorio al reportar visita',
+        default=True,
+    )
+    sos_require_signature_order = fields.Boolean(
+        string='Firma obligatoria en pedido',
+        default=False,
+    )
+    sos_require_signature_payment = fields.Boolean(
+        string='Firma obligatoria en recaudo',
+        default=False,
+    )
+    sos_require_signature_visit = fields.Boolean(
+        string='Firma obligatoria en visita',
+        default=False,
+    )
+    sos_require_photo_order = fields.Boolean(
+        string='Evidencia fotográfica obligatoria en pedido',
+        default=False,
+    )
+    sos_require_photo_payment = fields.Boolean(
+        string='Evidencia fotográfica obligatoria en recaudo',
+        default=False,
+    )
+    sos_require_photo_visit = fields.Boolean(
+        string='Evidencia fotográfica obligatoria en visita',
+        default=False,
+        help='Si está activo, exige foto en todas las visitas sin importar el concepto.',
+    )
+
+    def get_sos_app_config(self):
+        self.ensure_one()
+        return {
+            'require_gps_customer': bool(self.sos_require_gps_customer),
+            'require_gps_order': bool(self.sos_require_gps_order),
+            'require_gps_visit': bool(self.sos_require_gps_visit),
+            'require_signature_order': bool(self.sos_require_signature_order),
+            'require_signature_payment': bool(self.sos_require_signature_payment),
+            'require_signature_visit': bool(self.sos_require_signature_visit),
+            'require_photo_order': bool(self.sos_require_photo_order),
+            'require_photo_payment': bool(self.sos_require_photo_payment),
+            'require_photo_visit': bool(self.sos_require_photo_visit),
+        }

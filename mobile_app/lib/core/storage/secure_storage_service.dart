@@ -10,6 +10,7 @@ class SecureStorageService {
   static const _kLicenseProfile = 'sos_license_profile';
   static const _kAccessToken = 'sos_access_token';
   static const _kSessionUser = 'sos_session_user';
+  static const _kAppPolicyConfig = 'sos_app_policy_config';
   static const _kDeviceId = 'sos_device_id';
 
   static const defaultLicenseServerUrl = 'https://cloud.solucionesos.com';
@@ -84,14 +85,35 @@ class SecureStorageService {
     }
   }
 
+  Future<void> saveAppPolicyConfig(AppPolicyConfig config) async {
+    await _storage.write(
+      key: _kAppPolicyConfig,
+      value: jsonEncode(config.toJson()),
+    );
+  }
+
+  Future<AppPolicyConfig> readAppPolicyConfig() async {
+    final raw = await _storage.read(key: _kAppPolicyConfig);
+    if (raw == null || raw.isEmpty) return const AppPolicyConfig();
+    try {
+      return AppPolicyConfig.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw) as Map),
+      );
+    } catch (_) {
+      return const AppPolicyConfig();
+    }
+  }
+
   Future<void> clearAuthSession() async {
     await _storage.delete(key: _kAccessToken);
     await _storage.delete(key: _kSessionUser);
+    await _storage.delete(key: _kAppPolicyConfig);
   }
 
   Future<void> clearAll() async {
     await _storage.delete(key: _kLicenseProfile);
     await _storage.delete(key: _kAccessToken);
     await _storage.delete(key: _kSessionUser);
+    await _storage.delete(key: _kAppPolicyConfig);
   }
 }

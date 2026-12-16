@@ -58,6 +58,16 @@ class _CreateCustomerScreenState extends ConsumerState<CreateCustomerScreen> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final policy = ref.read(sessionControllerProvider).appPolicy;
+    if (policy.requireGpsCustomer && (_lat == null || _lon == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debe capturar la ubicación GPS del cliente antes de guardar.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
 
     try {
@@ -101,6 +111,7 @@ class _CreateCustomerScreenState extends ConsumerState<CreateCustomerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final requireGps = ref.watch(sessionControllerProvider).appPolicy.requireGpsCustomer;
     return Scaffold(
       appBar: AppBar(title: const Text('Nuevo Cliente / Prospecto')),
       body: SingleChildScrollView(
@@ -151,7 +162,9 @@ class _CreateCustomerScreenState extends ConsumerState<CreateCustomerScreen> {
                 label: Text(
                   _lat != null
                       ? 'GPS: ${_lat!.toStringAsFixed(5)}, ${_lon!.toStringAsFixed(5)}'
-                      : 'Capturar Ubicación GPS (opcional)',
+                      : (requireGps
+                          ? 'Capturar Ubicación GPS (obligatorio) *'
+                          : 'Capturar Ubicación GPS (opcional)'),
                 ),
               ),
               const SizedBox(height: 24),

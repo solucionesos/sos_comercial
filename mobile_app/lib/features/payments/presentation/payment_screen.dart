@@ -73,6 +73,26 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final amount = double.tryParse(_amountCtrl.text.replaceAll(',', '.').trim()) ?? 0.0;
     if (amount <= 0) return;
 
+    final policy = ref.read(sessionControllerProvider).appPolicy;
+    if (policy.requirePhotoPayment && _proofBase64 == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debe adjuntar la foto del comprobante para registrar el recaudo.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    if (policy.requireSignaturePayment && _signature == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debe capturar la firma digital del cliente para registrar el recaudo.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
     try {
       final symbol = ref.read(sessionControllerProvider).user?.currencySymbol ?? '\$';
@@ -335,7 +355,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 onPressed: _captureProof,
                 icon: const Icon(Icons.camera_alt_outlined),
                 label: Text(
-                  _proofBytes != null ? 'Cambiar foto comprobante' : 'Adjuntar Foto Comprobante (opcional)',
+                  _proofBytes != null
+                      ? 'Cambiar foto comprobante'
+                      : (session.appPolicy.requirePhotoPayment
+                          ? 'Adjuntar Foto Comprobante (obligatorio) *'
+                          : 'Adjuntar Foto Comprobante (opcional)'),
                 ),
               ),
               const SizedBox(height: 10),
@@ -361,7 +385,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   color: _signature != null ? Colors.green : null,
                 ),
                 label: Text(
-                  _signature != null ? 'Cambiar Firma del Cliente' : 'Firma Digital del Cliente (opcional)',
+                  _signature != null
+                      ? 'Cambiar Firma del Cliente'
+                      : (session.appPolicy.requireSignaturePayment
+                          ? 'Firma Digital del Cliente (obligatorio) *'
+                          : 'Firma Digital del Cliente (opcional)'),
                 ),
               ),
               const SizedBox(height: 22),

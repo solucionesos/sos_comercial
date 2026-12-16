@@ -1,7 +1,7 @@
 name: sos_comercial
 description: "SOS Comercial — App móvil modular offline-first de fuerza de ventas para Odoo (Soluciones Open Source)."
 publish_to: 'none'
-version: 2.0.0+1
+version: 2.0.1+2
 
 environment:
   sdk: ^3.5.3

@@ -118,7 +118,7 @@ class ApiClient {
   }
 
   /// Paso 2: Autenticación Bearer Token contra Odoo v2 (/api/v2/sos-comercial/auth/login).
-  Future<({String accessToken, SessionUser user})> loginOdoo({
+  Future<({String accessToken, SessionUser user, AppPolicyConfig appPolicy})> loginOdoo({
     required String odooBaseUrl,
     required String database,
     required String login,
@@ -161,7 +161,10 @@ class ApiClient {
     final user = SessionUser.fromJson(
       Map<String, dynamic>.from(map['user'] as Map),
     );
-    return (accessToken: token, user: user);
+    final policy = AppPolicyConfig.fromJson(
+      map['app_config'] is Map ? Map<String, dynamic>.from(map['app_config']) : null,
+    );
+    return (accessToken: token, user: user, appPolicy: policy);
   }
 
   Future<ApiResponse> getOdoo({

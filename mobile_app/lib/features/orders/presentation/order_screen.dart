@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/location/gps_service.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/barcode_scanner_screen.dart';
 import '../../../core/widgets/signature_pad_dialog.dart';
@@ -56,9 +60,48 @@ class OrderScreen extends ConsumerStatefulWidget {
 class _OrderScreenState extends ConsumerState<OrderScreen> {
   final List<_CartLine> _lines = [];
   final _noteCtrl = TextEditingController();
+  final _picker = ImagePicker();
   Pricelist? _customerPricelist;
   SignatureResult? _signature;
+  String? _photoBase64;
+  double? _lat;
+  double? _lon;
+  bool _locating = false;
   bool _saving = false;
+
+  Future<void> _captureGps() async {
+    setState(() => _locating = true);
+    try {
+      final pos = await GpsService.captureCurrentPosition();
+      if (mounted) {
+        setState(() {
+          _lat = pos.latitude;
+          _lon = pos.longitude;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  Future<void> _capturePhoto() async {
+    final file = await _picker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: 1280,
+      imageQuality: 75,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (mounted) {
+      setState(() => _photoBase64 = base64Encode(bytes));
+    }
+  }
 
   @override
   void initState() {
@@ -266,6 +309,35 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       return;
     }
 
+    final policy = ref.read(sessionControllerProvider).appPolicy;
+    if (policy.requireGpsOrder && (_lat == null || _lon == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debe capturar la ubicación GPS antes de confirmar el pedido.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    if (policy.requirePhotoOrder && _photoBase64 == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debe tomar una foto de evidencia antes de confirmar el pedido.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    if (policy.requireSignatureOrder && _signature == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debe capturar la firma digital del cliente antes de confirmar el pedido.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
     try {
       final symbol = ref.read(sessionControllerProvider).user?.currencySymbol ?? '\$';
@@ -281,6 +353,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           'pricelist_id': _customerPricelist?.id ?? widget.customer.pricelistId,
           'note': _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
           'signature_base64': _signature?.base64,
+          'evidence_base64': _photoBase64,
+          if (_lat != null) 'latitude': _lat,
+          if (_lon != null) 'longitude': _lon,
           'created_at_mobile': DateTime.now().toUtc().toIso8601String(),
           'lines': _lines
               .map((l) => {
@@ -528,22 +603,54 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  TextField(
+                    controller: _noteCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Nota de entrega (opcional)',
+                      isDense: true,
+                      suffixIcon: VoiceMicButton(
+                        controller: _noteCtrl,
+                        tooltip: 'Dictar nota',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _noteCtrl,
-                          decoration: InputDecoration(
-                            labelText: 'Nota de entrega (opcional)',
-                            isDense: true,
-                            suffixIcon: VoiceMicButton(
-                              controller: _noteCtrl,
-                              tooltip: 'Dictar nota',
-                            ),
-                          ),
+                      OutlinedButton.icon(
+                        onPressed: _locating ? null : _captureGps,
+                        icon: _locating
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Icon(
+                                _lat != null ? Icons.location_on_rounded : Icons.my_location_rounded,
+                                size: 18,
+                                color: _lat != null ? Colors.green : null,
+                              ),
+                        label: Text(
+                          _lat != null
+                              ? 'GPS OK'
+                              : (session.appPolicy.requireGpsOrder ? 'GPS *' : 'GPS'),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _capturePhoto,
+                        icon: Icon(
+                          _photoBase64 != null ? Icons.check_circle_outline : Icons.camera_alt_outlined,
+                          size: 18,
+                          color: _photoBase64 != null ? Colors.green : null,
+                        ),
+                        label: Text(
+                          _photoBase64 != null
+                              ? 'Foto OK'
+                              : (session.appPolicy.requirePhotoOrder ? 'Foto *' : 'Foto'),
+                        ),
+                      ),
                       OutlinedButton.icon(
                         onPressed: () async {
                           final sig = await SignaturePadDialog.show(context);
@@ -554,7 +661,11 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                           size: 18,
                           color: _signature != null ? Colors.green : null,
                         ),
-                        label: Text(_signature != null ? 'Firmado' : 'Firmar'),
+                        label: Text(
+                          _signature != null
+                              ? 'Firmado'
+                              : (session.appPolicy.requireSignatureOrder ? 'Firmar *' : 'Firmar'),
+                        ),
                       ),
                     ],
                   ),
